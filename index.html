@@ -1,144 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TELNET ISP — Billing & MikroTik BRAS Management System</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js for Interactive Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        },
+                        slate: {
+                            850: '#172033',
+                            950: '#0b1120',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for clean dashboard look */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
 
+        /* Print styles for Invoice Modal */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #printable-invoice, #printable-invoice * {
+                visibility: visible;
+            }
+            #printable-invoice {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                padding: 20px;
+                background: white !important;
+                color: black !important;
+                box-shadow: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-brand-600 selection:text-white overflow-x-hidden">
 
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-TELNET.ISP RADIUS & BRAS Core
-CCR2116-BRAS-01
-103.45.12.1 • ROS v7.16
-SYNCED
-Operations
-Dashboard Overview
-PPPoE Subscribers
-0 Bandwidth Plans
-Finance & Support
-Billing & Invoicing
-0
-Auto-Cutoff Engine
-ON
-Tickets & Work Orders
-0
-Engineering
-MikroTik BRAS & Tools
-NOC
-NOC Lead Engineer
-noc@telnet-isp.net
-Dashboard Overview
-Real-time subscriber telemetry, RADIUS billing & core throughput
-System Date: 2026-12-08 +1d
+    <!-- Main App Wrapper -->
+    <div class="flex h-screen overflow-hidden">
+        
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-30 hidden lg:hidden transition-opacity"></div>
 
-New Subscriber Add
-Active Subscribers
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-slate-950 text-slate-300 flex flex-col transition-transform duration-300 ease-in-out -translate-x-full lg:translate-x-0 border-r border-slate-800/80 shadow-xl">
+            <!-- Brand Header -->
+            <div class="h-16 flex items-center justify-between px-6 border-b border-slate-800/80 bg-slate-900/50">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-brand-500/30">
+                        <i data-lucide="radio-tower" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <span class="font-bold text-white tracking-tight text-lg block leading-none">TELNET<span class="text-brand-500">.ISP</span></span>
+                        <span class="text-[10px] font-mono uppercase tracking-wider text-slate-400">RADIUS & BRAS Core</span>
+                    </div>
+                </div>
+                <button onclick="toggleSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
 
-0 +4.2% mo
-0 suspended • 0 total accounts
-Monthly Revenue
+            <!-- Live BRAS Status Pill -->
+            <div class="px-4 py-3 border-b border-slate-800/60">
+                <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5 flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <span class="relative flex h-2.5 w-2.5">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                        </span>
+                        <div>
+                            <div class="text-xs font-medium text-slate-200">CCR2116-BRAS-01</div>
+                            <div class="text-[10px] font-mono text-slate-400">103.45.12.1 • ROS v7.16</div>
+                        </div>
+                    </div>
+                    <span class="text-[10px] font-mono bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-1.5 py-0.5 rounded">SYNCED</span>
+                </div>
+            </div>
 
-$0.00 94% collected
-Projected MRR from active plans
-Overdue Invoices
+            <!-- Navigation Links -->
+            <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+                <div class="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Operations</div>
+                
+                <button onclick="switchTab('dashboard')" data-nav="dashboard" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-brand-600 text-white shadow-md shadow-brand-600/20">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    <span>Dashboard Overview</span>
+                </button>
 
-$0.00 0 invoices
-Auto-isolate grace period: 5 days
-Active PPPoE Sessions
+                <button onclick="switchTab('customers')" data-nav="customers" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-all">
+                    <div class="flex items-center gap-3">
+                        <i data-lucide="users" class="w-4 h-4"></i>
+                        <span>PPPoE Subscribers</span>
+                    </div>
+                    <span id="nav-sub-count" class="text-xs font-mono bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full">0</span>
+                </button>
 
-0 1.84 Gbps
-CCR2116-BRAS-01 • CPU Load 18%
-Revenue & Collection Analytics
-6-month recurring billing performance (USD)
-Collected Invoiced
+                <button onclick="switchTab('packages')" data-nav="packages" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-all">
+                    <i data-lucide="gauge" class="w-4 h-4"></i>
+                    <span>Bandwidth Plans</span>
+                </button>
 
-BRAS Core Traffic
-sfp-sfpplus1-WAN (Mbps)
-LIVE
+                <div class="px-3 pt-4 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Finance & Support</div>
 
-Download (Rx) 1,420 Mbps
-Upload (Tx) 415 Mbps
+                <button onclick="switchTab('billing')" data-nav="billing" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-all">
+                    <div class="flex items-center gap-3">
+                        <i data-lucide="receipt" class="w-4 h-4"></i>
+                        <span>Billing & Invoicing</span>
+                    </div>
+                    <span id="nav-overdue-badge" class="text-xs font-mono bg-rose-500/20 text-rose-400 border border-rose-500/30 px-2 py-0.5 rounded-full">0</span>
+                </button>
 
-Auto-Cutoff Deadline Engine
-Grace: 3 days • Walled Garden
+                <button onclick="switchTab('autocutoff')" data-nav="autocutoff" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-all">
+                    <div class="flex items-center gap-3">
+                        <i data-lucide="shield-off" class="w-4 h-4"></i>
+                        <span>Auto-Cutoff Engine</span>
+                    </div>
+                    <span id="nav-cutoff-badge" class="text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full">ON</span>
+                </button>
 
-Simulated Clock:
-2026-12-08 +1d +5d
-Run Cutoff Sweep Rules →
-Quick ISP Operations
+                <button onclick="switchTab('tickets')" data-nav="tickets" class="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-all">
+                    <div class="flex items-center gap-3">
+                        <i data-lucide="wrench" class="w-4 h-4"></i>
+                        <span>Tickets & Work Orders</span>
+                    </div>
+                    <span id="nav-ticket-badge" class="text-xs font-mono bg-amber-500/20 text-amber-400 border border-amber-500/30 px-2 py-0.5 rounded-full">0</span>
+                </button>
 
-Provision PPPoE
-Add & sync RADIUS
+                <div class="px-3 pt-4 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">Engineering</div>
 
-Run Billing Cycle
-Generate invoices
+                <button onclick="switchTab('network')" data-nav="network" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-all">
+                    <i data-lucide="server-cog" class="w-4 h-4"></i>
+                    <span>MikroTik BRAS & Tools</span>
+                </button>
+            </nav>
 
-BRAS Diagnostics
-Ping & Subnet tools
+            <!-- Admin Footer -->
+            <div class="p-4 border-t border-slate-800/80 bg-slate-900/40">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-brand-400 font-semibold text-sm">
+                        NOC
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <p class="text-sm font-medium text-white truncate">NOC Lead Engineer</p>
+                        <p class="text-xs text-slate-400 truncate">noc@telnet-isp.net</p>
+                    </div>
+                    <button onclick="resetDemoData()" title="Reset Demo Data" class="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors">
+                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
 
-Dispatch Tech
-New fiber work order
-Recent Billing Activity
-Latest invoice settlements and pending dues
-View All →
-Invoice
-Subscriber
-Amount
-Status
-Action
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+            
+            <!-- Top Header Bar -->
+            <header class="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 z-20">
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleSidebar()" class="lg:hidden p-2 -ml-2 text-slate-600 hover:bg-slate-100 rounded-xl">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                    <div>
+                        <h1 id="page-title" class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Dashboard Overview</h1>
+                        <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block">Real-time subscriber telemetry, RADIUS billing & core throughput</p>
+                    </div>
+                </div>
 
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <!-- Simulated System Deadline Clock -->
+                    <div class="hidden xl:flex items-center gap-2 bg-slate-100 border border-slate-200/80 px-3 py-1.5 rounded-xl">
+                        <i data-lucide="calendar-clock" class="w-4 h-4 text-brand-600"></i>
+                        <span class="text-[11px] font-medium text-slate-500">System Date:</span>
+                        <span id="header-sim-date" class="text-xs font-mono font-bold text-slate-900">2026-12-08</span>
+                        <button onclick="advanceSimDate(1)" title="Advance 1 Day to test deadlines" class="ml-1 px-2 py-0.5 text-[11px] font-mono font-semibold bg-white hover:bg-brand-50 text-brand-700 border border-slate-200 rounded-lg transition-colors">+1d</button>
+                    </div>
 
-                                All Statuses
-                                Online (PPPoE Active)
-                                Offline (Disconnected)
-                                Suspended (Isolated Pool)
-                            
-                                All Bandwidth Plans
-                                
-                            
-Add PPPoE Subscriber
-Subscriber & Address
-PPPoE Credentials
-Assigned IP / NAS
-Service Plan
-Session Status
-RADIUS Controls
+                    <!-- Quick Global Search -->
+                    <div class="relative hidden md:block w-56">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="global-search" onkeyup="handleGlobalSearch(event)" placeholder="Jump to PPPoE user or IP..." class="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-100 border border-transparent focus:bg-white focus:border-brand-500 rounded-xl outline-none transition-all">
+                    </div>
 
-PPPoE Bandwidth Profiles & Tariffs
-Synced directly with MikroTik RouterOS `/ppp/profile` rate-limit queues
-Create Bandwidth Plan
+                    <!-- Quick Action Dropdown / Buttons -->
+                    <button onclick="openCustomerModal()" class="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl shadow-sm shadow-brand-600/20 transition-all">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">New Subscriber</span>
+                        <span class="sm:hidden">Add</span>
+                    </button>
+                </div>
+            </header>
 
-All Invoices Paid Unpaid Overdue
-Check Deadlines & Auto-Cutoff Apply $5 Late Fee to Overdue Generate Monthly Cycle
-Invoice #
-Subscriber
-Billing Period & Due
-Amount
-Status
-Actions
+            <!-- Scrollable View Container -->
+            <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
-ENGINE ACTIVE Cron Schedule: Daily 00:05 ICT (Asia/Phnom_Penh)
-Automated Deadline Cutoff & Walled Garden Enforcement
-Automatically detects expired invoice deadlines, transitions overdue PPPoE subscribers to isolated IP pools or disables secrets on CCR2116-BRAS-01, and restores speed instantly upon payment.
-Simulated System Clock Deadline Tester
-+1d +3d
-Run Cutoff Sweep Now
-Cutoff Policy & Rules
-Configure deadline tolerance and BRAS action
+                <!-- ========================================== -->
+                <!-- VIEW 1: DASHBOARD OVERVIEW                 -->
+                <!-- ========================================== -->
+                <section id="view-dashboard" class="view-section space-y-6">
+                    <!-- KPI Cards Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
+                        <!-- KPI 1 -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Subscribers</span>
+                                <div class="w-9 h-9 rounded-xl bg-blue-50 text-brand-600 flex items-center justify-center">
+                                    <i data-lucide="users" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <div class="mt-3 flex items-baseline gap-2.5">
+                                <span id="kpi-active-subs" class="text-2xl sm:text-3xl font-bold text-slate-900">0</span>
+                                <span class="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">+4.2% mo</span>
+                            </div>
+                            <p id="kpi-subs-breakdown" class="mt-1.5 text-xs text-slate-500">0 suspended • 0 total accounts</p>
+                        </div>
 
-Grace Period After Invoice Due Date
-                                        0 Days (Strict — Cutoff on Due Date)
-                                        1 Day Grace Period
-                                        3 Days Grace Period (Recommended)
-                                        5 Days Grace Period
-                                        7 Days Grace Period
-                                    
-Subscriber is cut off when Current Date > Due Date + Grace Days.
-MikroTik BRAS Cutoff Enforcement Mode
-Walled Garden Redirect (Expired_Pool)
-Keeps PPPoE connected on 10.255.255.0/24 and redirects HTTP/DNS to payment reminder portal.
-Hard Disconnect (Disable PPP Secret)
-Sets disabled=yes on /ppp secret and drops active tunnel completely.
-Auto-Restore Upon Payment
-Re-enable PPP secret & drop isolated session when paid
-MikroTik RouterOS v7 Auto-Cutoff & Walled Garden Script
-Copy .rsc Script
-Paste this configuration into your MikroTik CCR2116-BRAS terminal to create the Expired_Pool profile, HTTP/DNS payment reminder NAT rules, and RADIUS incoming CoA listener:
-# 1. Enable RADIUS Incoming CoA / Disconnect-Request (UDP 3799)
+                        <!-- KPI 2 -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Monthly Revenue</span>
+                                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                    <i data-lucide="dollar-sign" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <div class="mt-3 flex items-baseline gap-2.5">
+                                <span id="kpi-monthly-rev" class="text-2xl sm:text-3xl font-bold text-slate-900">$0.00</span>
+                                <span class="text-xs font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">94% collected</span>
+                            </div>
+                            <p id="kpi-mrr-target" class="mt-1.5 text-xs text-slate-500">Projected MRR from active plans</p>
+                        </div>
+
+                        <!-- KPI 3 -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Overdue Invoices</span>
+                                <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                                    <i data-lucide="alert-circle" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <div class="mt-3 flex items-baseline gap-2.5">
+                                <span id="kpi-overdue-amount" class="text-2xl sm:text-3xl font-bold text-slate-900">$0.00</span>
+                                <span id="kpi-overdue-count" class="text-xs font-medium text-rose-600 bg-rose-50 px-2 py-0.5 rounded-full">0 invoices</span>
+                            </div>
+                            <p class="mt-1.5 text-xs text-slate-500">Auto-isolate grace period: 5 days</p>
+                        </div>
+
+                        <!-- KPI 4 -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Active PPPoE Sessions</span>
+                                <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                                    <i data-lucide="activity" class="w-5 h-5"></i>
+                                </div>
+                            </div>
+                            <div class="mt-3 flex items-baseline gap-2.5">
+                                <span id="kpi-pppoe-sessions" class="text-2xl sm:text-3xl font-bold text-slate-900">0</span>
+                                <span class="text-xs font-mono font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">1.84 Gbps</span>
+                            </div>
+                            <p class="mt-1.5 text-xs text-slate-500">CCR2116-BRAS-01 • CPU Load 18%</p>
+                        </div>
+                    </div>
+
+                    <!-- Charts Row -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Revenue Chart -->
+                        <div class="lg:col-span-2 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-900">Revenue & Collection Analytics</h3>
+                                    <p class="text-xs text-slate-500">6-month recurring billing performance (USD)</p>
+                                </div>
+                                <div class="flex items-center gap-3 text-xs">
+                                    <span class="flex items-center gap-1.5 text-slate-600"><span class="w-2.5 h-2.5 rounded-full bg-brand-600"></span> Collected</span>
+                                    <span class="flex items-center gap-1.5 text-slate-600"><span class="w-2.5 h-2.5 rounded-full bg-slate-300"></span> Invoiced</span>
+                                </div>
+                            </div>
+                            <div class="relative h-64 w-full">
+                                <canvas id="revenueChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Live Core Bandwidth Chart -->
+                        <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col">
+                            <div class="flex items-center justify-between mb-4">
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-900">BRAS Core Traffic</h3>
+                                    <p class="text-xs text-slate-500">sfp-sfpplus1-WAN (Mbps)</p>
+                                </div>
+                                <span class="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> LIVE
+                                </span>
+                            </div>
+                            <div class="relative h-48 w-full flex-1">
+                                <canvas id="trafficChart"></canvas>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-slate-100">
+                                <div class="bg-slate-50 rounded-xl p-2.5">
+                                    <span class="text-[11px] text-slate-500 block">Download (Rx)</span>
+                                    <span id="live-rx-speed" class="text-sm font-mono font-bold text-brand-600">1,420 Mbps</span>
+                                </div>
+                                <div class="bg-slate-50 rounded-xl p-2.5">
+                                    <span class="text-[11px] text-slate-500 block">Upload (Tx)</span>
+                                    <span id="live-tx-speed" class="text-sm font-mono font-bold text-indigo-600">415 Mbps</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick Actions & Recent Transactions -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Quick Operations Panel & Auto-Cutoff Status Card -->
+                        <div class="space-y-6">
+                            <!-- Auto-Cutoff Live Control Card -->
+                            <div class="bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 shadow-sm">
+                                <div class="flex items-center justify-between mb-3">
+                                    <div class="flex items-center gap-2.5">
+                                        <div class="w-8 h-8 rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center">
+                                            <i data-lucide="shield-off" class="w-4 h-4"></i>
+                                        </div>
+                                        <div>
+                                            <h3 class="text-sm font-bold text-white">Auto-Cutoff Deadline Engine</h3>
+                                            <p id="dash-cutoff-subtitle" class="text-[11px] text-slate-400">Grace: 3 days • Walled Garden</p>
+                                        </div>
+                                    </div>
+                                    <label class="relative inline-flex items-center cursor-pointer">
+                                        <input type="checkbox" id="dash-cutoff-toggle" onchange="toggleAutoCutoffEngine(this.checked)" checked class="sr-only peer">
+                                        <div class="w-10 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-emerald-500"></div>
+                                    </label>
+                                </div>
+                                <div class="flex items-center justify-between bg-slate-950/70 rounded-xl p-2.5 border border-slate-800/80 text-xs mb-3">
+                                    <span class="text-slate-400">Simulated Clock:</span>
+                                    <div class="flex items-center gap-1.5">
+                                        <span id="dash-sim-date" class="font-mono font-bold text-brand-400">2026-12-08</span>
+                                        <button onclick="advanceSimDate(1)" class="px-1.5 py-0.5 text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-200 rounded">+1d</button>
+                                        <button onclick="advanceSimDate(5)" class="px-1.5 py-0.5 text-[10px] font-mono bg-slate-800 hover:bg-slate-700 text-slate-200 rounded">+5d</button>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <button onclick="runAutoCutoffSweep(true)" class="flex-1 py-2 px-3 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold rounded-xl transition-colors flex items-center justify-center gap-1.5">
+                                        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                                        <span>Run Cutoff Sweep</span>
+                                    </button>
+                                    <button onclick="switchTab('autocutoff')" class="py-2 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl transition-colors">
+                                        Rules →
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Quick Operations Panel -->
+                            <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-4">
+                                <h3 class="text-base font-bold text-slate-900">Quick ISP Operations</h3>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <button onclick="openCustomerModal()" class="p-3.5 rounded-xl border border-slate-200 hover:border-brand-500 hover:bg-brand-50/50 text-left transition-all group">
+                                        <div class="w-8 h-8 rounded-lg bg-brand-100 text-brand-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+                                            <i data-lucide="user-plus" class="w-4 h-4"></i>
+                                        </div>
+                                        <div class="text-xs font-semibold text-slate-900">Provision PPPoE</div>
+                                        <div class="text-[11px] text-slate-500">Add & sync RADIUS</div>
+                                    </button>
+
+                                    <button onclick="generateMonthlyInvoices()" class="p-3.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/50 text-left transition-all group">
+                                        <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+                                            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                                        </div>
+                                        <div class="text-xs font-semibold text-slate-900">Run Billing Cycle</div>
+                                        <div class="text-[11px] text-slate-500">Generate invoices</div>
+                                    </button>
+
+                                    <button onclick="switchTab('network')" class="p-3.5 rounded-xl border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/50 text-left transition-all group">
+                                        <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+                                            <i data-lucide="terminal" class="w-4 h-4"></i>
+                                        </div>
+                                        <div class="text-xs font-semibold text-slate-900">BRAS Diagnostics</div>
+                                        <div class="text-[11px] text-slate-500">Ping & Subnet tools</div>
+                                    </button>
+
+                                    <button onclick="openTicketModal()" class="p-3.5 rounded-xl border border-slate-200 hover:border-amber-500 hover:bg-amber-50/50 text-left transition-all group">
+                                        <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center mb-2 group-hover:scale-105 transition-transform">
+                                            <i data-lucide="ticket" class="w-4 h-4"></i>
+                                        </div>
+                                        <div class="text-xs font-semibold text-slate-900">Dispatch Tech</div>
+                                        <div class="text-[11px] text-slate-500">New fiber work order</div>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recent Transactions Table -->
+                        <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+                            <div class="p-5 sm:px-6 border-b border-slate-100 flex items-center justify-between">
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-900">Recent Billing Activity</h3>
+                                    <p class="text-xs text-slate-500">Latest invoice settlements and pending dues</p>
+                                </div>
+                                <button onclick="switchTab('billing')" class="text-xs font-semibold text-brand-600 hover:text-brand-700">View All →</button>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-100">
+                                            <th class="py-3 px-6">Invoice</th>
+                                            <th class="py-3 px-4">Subscriber</th>
+                                            <th class="py-3 px-4">Amount</th>
+                                            <th class="py-3 px-4">Status</th>
+                                            <th class="py-3 px-6 text-right">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dashboard-recent-invoices" class="divide-y divide-slate-100 text-sm">
+                                        <!-- Populated via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================== -->
+                <!-- VIEW 2: CUSTOMERS & PPPoE SUBSCRIBERS      -->
+                <!-- ========================================== -->
+                <section id="view-customers" class="view-section hidden space-y-6">
+                    <!-- Filter & Action Bar -->
+                    <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div class="flex flex-1 flex-col sm:flex-row gap-3">
+                            <div class="relative flex-1 max-w-md">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                                <input type="text" id="sub-search" oninput="renderCustomers()" placeholder="Search name, PPPoE username, IP, or MAC..." class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-brand-500 outline-none transition-all">
+                            </div>
+                            <select id="sub-status-filter" onchange="renderCustomers()" class="px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-brand-500 outline-none">
+                                <option value="ALL">All Statuses</option>
+                                <option value="Online">Online (PPPoE Active)</option>
+                                <option value="Offline">Offline (Disconnected)</option>
+                                <option value="Suspended">Suspended (Isolated Pool)</option>
+                            </select>
+                            <select id="sub-plan-filter" onchange="renderCustomers()" class="px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-brand-500 outline-none">
+                                <option value="ALL">All Bandwidth Plans</option>
+                                <!-- Populated dynamically -->
+                            </select>
+                        </div>
+                        <button onclick="openCustomerModal()" class="inline-flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-xl shadow-sm transition-all shrink-0">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Add PPPoE Subscriber</span>
+                        </button>
+                    </div>
+
+                    <!-- Subscribers Table -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
+                                        <th class="py-3.5 px-6">Subscriber & Address</th>
+                                        <th class="py-3.5 px-4">PPPoE Credentials</th>
+                                        <th class="py-3.5 px-4">Assigned IP / NAS</th>
+                                        <th class="py-3.5 px-4">Service Plan</th>
+                                        <th class="py-3.5 px-4">Session Status</th>
+                                        <th class="py-3.5 px-6 text-right">RADIUS Controls</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="customers-table-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================== -->
+                <!-- VIEW 3: PACKAGES & BANDWIDTH PLANS         -->
+                <!-- ========================================== -->
+                <section id="view-packages" class="view-section hidden space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">PPPoE Bandwidth Profiles & Tariffs</h2>
+                            <p class="text-xs text-slate-500">Synced directly with MikroTik RouterOS `/ppp/profile` rate-limit queues</p>
+                        </div>
+                        <button onclick="openPlanModal()" class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-xl shadow-sm transition-all self-start">
+                            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                            <span>Create Bandwidth Plan</span>
+                        </button>
+                    </div>
+
+                    <!-- Plans Grid -->
+                    <div id="plans-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                        <!-- Populated via JS -->
+                    </div>
+                </section>
+
+                <!-- ========================================== -->
+                <!-- VIEW 4: BILLING & INVOICING                -->
+                <!-- ========================================== -->
+                <section id="view-billing" class="view-section hidden space-y-6">
+                    <!-- Top Summary & Actions -->
+                    <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="filterInvoices('ALL')" data-inv-filter="ALL" class="inv-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition-all">All Invoices</button>
+                            <button onclick="filterInvoices('Paid')" data-inv-filter="Paid" class="inv-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Paid</button>
+                            <button onclick="filterInvoices('Unpaid')" data-inv-filter="Unpaid" class="inv-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Unpaid</button>
+                            <button onclick="filterInvoices('Overdue')" data-inv-filter="Overdue" class="inv-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all">Overdue</button>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button onclick="runAutoCutoffSweep(true)" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition-all">
+                                <i data-lucide="shield-off" class="w-3.5 h-3.5"></i>
+                                <span>Check Deadlines & Auto-Cutoff</span>
+                            </button>
+                            <button onclick="applyOverdueLateFees()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 transition-all">
+                                <i data-lucide="percent" class="w-3.5 h-3.5"></i>
+                                <span>Apply $5 Late Fee to Overdue</span>
+                            </button>
+                            <button onclick="generateMonthlyInvoices()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-brand-600 hover:bg-brand-700 text-white shadow-sm transition-all">
+                                <i data-lucide="file-plus" class="w-4 h-4"></i>
+                                <span>Generate Monthly Cycle</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Invoices Table -->
+                    <!-- Invoices Table -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
+                                        <th class="py-3.5 px-6">Invoice #</th>
+                                        <th class="py-3.5 px-4">Subscriber</th>
+                                        <th class="py-3.5 px-4">Billing Period & Due</th>
+                                        <th class="py-3.5 px-4">Amount</th>
+                                        <th class="py-3.5 px-4">Status</th>
+                                        <th class="py-3.5 px-6 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="invoices-table-body" class="divide-y divide-slate-100 text-sm">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================== -->
+                <!-- VIEW 4.5: AUTO-CUTOFF ENGINE & SCHEDULER   -->
+                <!-- ========================================== -->
+                <section id="view-autocutoff" class="view-section hidden space-y-6">
+                    <!-- Top Status & Simulated Deadline Clock Banner -->
+                    <div class="bg-slate-900 text-white rounded-2xl p-6 border border-slate-800 shadow-lg flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                        <div class="space-y-1.5">
+                            <div class="flex items-center gap-2.5">
+                                <span id="cutoff-hero-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> ENGINE ACTIVE
+                                </span>
+                                <span class="text-xs font-mono text-slate-400">Cron Schedule: Daily 00:05 ICT (Asia/Phnom_Penh)</span>
+                            </div>
+                            <h2 class="text-xl font-bold text-white">Automated Deadline Cutoff & Walled Garden Enforcement</h2>
+                            <p class="text-xs text-slate-400 max-w-2xl">Automatically detects expired invoice deadlines, transitions overdue PPPoE subscribers to isolated IP pools or disables secrets on CCR2116-BRAS-01, and restores speed instantly upon payment.</p>
+                        </div>
+
+                        <!-- Interactive Simulated Date Tester -->
+                        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 shrink-0 space-y-2.5 min-w-[280px]">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Simulated System Clock</span>
+                                <span class="text-[10px] font-mono text-brand-400">Deadline Tester</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input type="date" id="sim-date-picker" onchange="setSimDate(this.value)" class="flex-1 bg-slate-900 border border-slate-700 text-white font-mono text-xs px-3 py-2 rounded-xl outline-none focus:border-brand-500">
+                                <button onclick="advanceSimDate(1)" class="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-mono font-semibold rounded-xl text-slate-200 transition-colors">+1d</button>
+                                <button onclick="advanceSimDate(3)" class="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-mono font-semibold rounded-xl text-slate-200 transition-colors">+3d</button>
+                            </div>
+                            <button onclick="runAutoCutoffSweep(true)" class="w-full py-2 px-4 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold rounded-xl shadow-md shadow-rose-600/20 transition-all flex items-center justify-center gap-2">
+                                <i data-lucide="zap" class="w-4 h-4"></i>
+                                <span>Run Cutoff Sweep Now</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Policy Settings & RouterOS Deployment Script Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <!-- Left: Policy Configuration Form -->
+                        <div class="lg:col-span-5 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-900">Cutoff Policy & Rules</h3>
+                                    <p class="text-xs text-slate-500">Configure deadline tolerance and BRAS action</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="cutoff-master-toggle" onchange="toggleAutoCutoffEngine(this.checked)" checked class="sr-only peer">
+                                    <div class="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                                </label>
+                            </div>
+
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Grace Period After Invoice Due Date</label>
+                                    <select id="cutoff-grace-days" onchange="updateCutoffPolicy()" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-brand-500 outline-none">
+                                        <option value="0">0 Days (Strict — Cutoff on Due Date)</option>
+                                        <option value="1">1 Day Grace Period</option>
+                                        <option value="3" selected>3 Days Grace Period (Recommended)</option>
+                                        <option value="5">5 Days Grace Period</option>
+                                        <option value="7">7 Days Grace Period</option>
+                                    </select>
+                                    <p class="text-[11px] text-slate-400 mt-1">Subscriber is cut off when <code class="font-mono text-slate-600">Current Date &gt; Due Date + Grace Days</code>.</p>
+                                </div>
+
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">MikroTik BRAS Cutoff Enforcement Mode</label>
+                                    <div class="space-y-2.5">
+                                        <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition-colors">
+                                            <input type="radio" name="cutoff-mode" value="walled_garden" onchange="updateCutoffPolicy()" checked class="mt-0.5 text-brand-600 focus:ring-brand-500">
+                                            <div>
+                                                <div class="text-xs font-bold text-slate-900">Walled Garden Redirect (Expired_Pool)</div>
+                                                <div class="text-[11px] text-slate-500 mt-0.5">Keeps PPPoE connected on <span class="font-mono">10.255.255.0/24</span> and redirects HTTP/DNS to payment reminder portal.</div>
+                                            </div>
+                                        </label>
+
+                                        <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 cursor-pointer hover:bg-slate-50 transition-colors">
+                                            <input type="radio" name="cutoff-mode" value="hard_disconnect" onchange="updateCutoffPolicy()" class="mt-0.5 text-brand-600 focus:ring-brand-500">
+                                            <div>
+                                                <div class="text-xs font-bold text-slate-900">Hard Disconnect (Disable PPP Secret)</div>
+                                                <div class="text-[11px] text-slate-500 mt-0.5">Sets <span class="font-mono">disabled=yes</span> on <span class="font-mono">/ppp secret</span> and drops active tunnel completely.</div>
+                                            </div>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                                    <div>
+                                        <div class="text-xs font-semibold text-slate-800">Auto-Restore Upon Payment</div>
+                                        <div class="text-[11px] text-slate-500">Re-enable PPP secret & drop isolated session when paid</div>
+                                    </div>
+                                    <input type="checkbox" id="cutoff-auto-restore" onchange="updateCutoffPolicy()" checked class="w-4 h-4 text-brand-600 rounded border-slate-300 focus:ring-brand-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right: Deployable MikroTik RouterOS Walled Garden & Scheduler Script -->
+                        <div class="lg:col-span-7 bg-slate-950 text-slate-200 rounded-2xl p-6 border border-slate-800 shadow-sm flex flex-col justify-between">
+                            <div>
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                    <div class="flex items-center gap-2">
+                                        <i data-lucide="terminal" class="w-4 h-4 text-emerald-400"></i>
+                                        <h3 class="text-sm font-bold text-white">MikroTik RouterOS v7 Auto-Cutoff & Walled Garden Script</h3>
+                                    </div>
+                                    <button onclick="copyRouterOSScript()" class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-mono font-semibold rounded-lg border border-slate-700 transition-colors">
+                                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                                        <span>Copy .rsc Script</span>
+                                    </button>
+                                </div>
+                                <p class="text-xs text-slate-400 mb-3">Paste this configuration into your MikroTik CCR2116-BRAS terminal to create the <code class="text-emerald-400">Expired_Pool</code> profile, HTTP/DNS payment reminder NAT rules, and RADIUS incoming CoA listener:</p>
+                                <pre id="mikrotik-cutoff-script" class="bg-black/70 border border-slate-800 rounded-xl p-4 text-[11px] font-mono text-emerald-300 overflow-x-auto leading-relaxed max-h-72 overflow-y-auto"># 1. Enable RADIUS Incoming CoA / Disconnect-Request (UDP 3799)
 /radius incoming set accept=yes port=3799
 
 # 2. Create Isolated IP Pool & PPP Profile for Overdue Subscribers
@@ -152,115 +706,1760 @@ Paste this configuration into your MikroTik CCR2116-BRAS terminal to create the 
 
 # 4. Firewall Filter: Block All Other Internet Traffic for Expired_Pool
 /ip firewall filter add chain=forward src-address-list=EXPIRED_SUBSCRIBERS dst-address=103.45.12.10 protocol=tcp dst-port=8080 action=accept comment="Allow Billing Portal"
-/ip firewall filter add chain=forward src-address-list=EXPIRED_SUBSCRIBERS action=drop comment="Drop Internet for Overdue PPPoE"
-Auto-Cutoff Execution & RouterOS Command Log
-Audit trail of automated deadline suspensions, walled-garden shifts, and payment restorations
-Clear Log
-Execution Date
-Subscriber / PPPoE
-Trigger / Invoice
-Action Taken
-MikroTik RouterOS / CoA Command Executed
+/ip firewall filter add chain=forward src-address-list=EXPIRED_SUBSCRIBERS action=drop comment="Drop Internet for Overdue PPPoE"</pre>
+                            </div>
+                        </div>
+                    </div>
 
+                    <!-- Auto-Cutoff Execution & MikroTik Command Audit Log -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                        <div class="p-5 sm:px-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">Auto-Cutoff Execution & RouterOS Command Log</h3>
+                                <p class="text-xs text-slate-500">Audit trail of automated deadline suspensions, walled-garden shifts, and payment restorations</p>
+                            </div>
+                            <button onclick="clearCutoffLogs()" class="text-xs font-semibold text-slate-500 hover:text-rose-600 transition-colors">Clear Log</button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
+                                        <th class="py-3 px-6">Execution Date</th>
+                                        <th class="py-3 px-4">Subscriber / PPPoE</th>
+                                        <th class="py-3 px-4">Trigger / Invoice</th>
+                                        <th class="py-3 px-4">Action Taken</th>
+                                        <th class="py-3 px-6">MikroTik RouterOS / CoA Command Executed</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cutoff-logs-body" class="divide-y divide-slate-100 text-xs">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
 
-CCR2116-BRAS-01 (Core)
-ONLINE
-IP: 103.45.12.1 • Uptime: 48d 14h 22m
-ROS v7.16.1
-CPU Load 18% (16-Core)
-IP Pool Used 184 / 254
-RADIUS CoA Port 3799 OK
+                <!-- ========================================== -->
+                <!-- VIEW 5: NETWORK & MIKROTIK BRAS TOOLS      -->
+                <!-- ========================================== -->
+                <section id="view-network" class="view-section hidden space-y-6">
+                    <!-- NAS Routers Status Cards -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 shadow-md">
+                            <div class="flex items-start justify-between">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+                                        <i data-lucide="router" class="w-5 h-5"></i>
+                                    </div>
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <h3 class="font-bold text-base">CCR2116-BRAS-01 (Core)</h3>
+                                            <span class="text-[10px] font-mono bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">ONLINE</span>
+                                        </div>
+                                        <p class="text-xs font-mono text-slate-400 mt-0.5">IP: 103.45.12.1 • Uptime: 48d 14h 22m</p>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-mono text-slate-400">ROS v7.16.1</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-3 mt-5 pt-4 border-t border-slate-800">
+                                <div>
+                                    <span class="text-[11px] text-slate-400 block">CPU Load</span>
+                                    <span class="text-sm font-mono font-semibold text-emerald-400">18% (16-Core)</span>
+                                </div>
+                                <div>
+                                    <span class="text-[11px] text-slate-400 block">IP Pool Used</span>
+                                    <span class="text-sm font-mono font-semibold text-white">184 / 254</span>
+                                </div>
+                                <div>
+                                    <span class="text-[11px] text-slate-400 block">RADIUS CoA</span>
+                                    <span class="text-sm font-mono font-semibold text-brand-400">Port 3799 OK</span>
+                                </div>
+                            </div>
+                        </div>
 
-OLT-MA5800-X7-SOUTH
-ONLINE
-IP: 10.200.0.10 • GPON 16-Port
-Temp: 41°C
-Active ONUs 142 / 148
-Avg Optical Rx -19.4 dBm
-VLAN Trunk VLAN 101-116
+                        <div class="bg-slate-900 text-white rounded-2xl p-5 border border-slate-800 shadow-md">
+                            <div class="flex items-start justify-between">
+                                <div class="flex items-center gap-3">
+                                    <div class="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400 flex items-center justify-center">
+                                        <i data-lucide="server" class="w-5 h-5"></i>
+                                    </div>
+                                    <div>
+                                        <div class="flex items-center gap-2">
+                                            <h3 class="font-bold text-base">OLT-MA5800-X7-SOUTH</h3>
+                                            <span class="text-[10px] font-mono bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full">ONLINE</span>
+                                        </div>
+                                        <p class="text-xs font-mono text-slate-400 mt-0.5">IP: 10.200.0.10 • GPON 16-Port</p>
+                                    </div>
+                                </div>
+                                <span class="text-xs font-mono text-slate-400">Temp: 41°C</span>
+                            </div>
+                            <div class="grid grid-cols-3 gap-3 mt-5 pt-4 border-t border-slate-800">
+                                <div>
+                                    <span class="text-[11px] text-slate-400 block">Active ONUs</span>
+                                    <span class="text-sm font-mono font-semibold text-emerald-400">142 / 148</span>
+                                </div>
+                                <div>
+                                    <span class="text-[11px] text-slate-400 block">Avg Optical Rx</span>
+                                    <span class="text-sm font-mono font-semibold text-white">-19.4 dBm</span>
+                                </div>
+                                <div>
+                                    <span class="text-[11px] text-slate-400 block">VLAN Trunk</span>
+                                    <span class="text-sm font-mono font-semibold text-brand-400">VLAN 101-116</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
-IPv4 Pool & Subnet Calculator
-Calculate CGNAT or Public IP blocks
-100.64.10.0
-                                        /22
-                                        /23
-                                        /24
-                                        /25
-                                        /26
-                                        /27
-                                        /28
-                                        /29
-                                        /30
-                                     Calc
-
-
-MikroTik Burst Rate Generator
-Generate RouterOS `/ppp profile` rate string
-Max Down (Mbps)
-Max Up (Mbps)
-Burst Multiplier
-                                            1.25x (+25%)
-                                            1.50x (+50%)
-                                            2.00x (Double)
-                                        
-Burst Time (sec)
-RouterOS Rate-Limit String: Copy String
-25M/50M 38M/75M 19M/38M 16/16 8 10M/20M
-admin@CCR2116-BRAS
-SSH Console
-                                    ping
-                                    traceroute
-                                 100.64.10.14 Run
-[admin@CCR2116-BRAS-01] > Ready. Select target IP and click Run.
-Active PPPoE Sessions (`/ppp/active`)
-Live tunnels terminated on CCR2116-BRAS-01
-Poll NAS
-PPPoE User
-Caller-ID (MAC)
-Framed IP
-Uptime
-Live Rx / Tx
-Session Action
-
-NOC Tickets & Fiber Field Work Orders
-Track LOS alarms, new FTTH drop installations, and router replacements
-Create Ticket / Work Order
-
-Provision PPPoE Subscriber
-Full Name / Company *
-Phone Number *
-Installation Address / GPON ODP *
-PPPoE Username *
-PPPoE Secret / Password * TNet@2026
-Bandwidth Plan *
-                            
+                    <!-- Engineering Calculators & Diagnostics Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                         
-Static / Framed IPv4 *
-Cancel Provision & Sync RADIUS
-Configure Bandwidth Plan
-Plan Marketing Name *
-Download (Mbps) *
-Upload (Mbps) *
-Monthly Price (USD) *
-MikroTik PPP Profile *
-Cancel Save Tariff
-Tax Invoice Preview
-Print / Save PDF
+                        <!-- Tool 1: IPv4 Subnet / CIDR Calculator -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center gap-2.5 mb-3">
+                                    <div class="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center">
+                                        <i data-lucide="network" class="w-4 h-4"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-900">IPv4 Pool & Subnet Calculator</h3>
+                                        <p class="text-[11px] text-slate-500">Calculate CGNAT or Public IP blocks</p>
+                                    </div>
+                                </div>
 
-New NOC Ticket / Field Order
-Subscriber *
-                        
-                    
-Category *
-                            Fiber LOS / Cut
-                            New FTTH Install
-                            Slow Speed / Latency
-                            ONU Replacement
-                        
-Priority *
-                            High (SLA 2h)
-                            Medium (SLA 6h)
-                            Low (Scheduled)
-                        
-Issue Description / Optical Reading *
-Cancel Dispatch Ticket
+                                <div class="flex gap-2 mt-4">
+                                    <input type="text" id="calc-ip" value="100.64.10.0" placeholder="e.g. 100.64.10.0" class="flex-1 px-3 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-brand-500 outline-none">
+                                    <select id="calc-cidr" class="px-2.5 py-2 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-brand-500 outline-none">
+                                        <option value="22">/22</option>
+                                        <option value="23">/23</option>
+                                        <option value="24" selected>/24</option>
+                                        <option value="25">/25</option>
+                                        <option value="26">/26</option>
+                                        <option value="27">/27</option>
+                                        <option value="28">/28</option>
+                                        <option value="29">/29</option>
+                                        <option value="30">/30</option>
+                                    </select>
+                                    <button onclick="calculateSubnet()" class="px-3 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-xl transition-colors">Calc</button>
+                                </div>
+
+                                <div id="subnet-results" class="mt-4 bg-slate-50 rounded-xl p-3.5 border border-slate-200/70 space-y-2 text-xs font-mono">
+                                    <!-- Populated by JS -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tool 2: MikroTik Burst & Queue Rate Calculator -->
+                        <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center gap-2.5 mb-3">
+                                    <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                                        <i data-lucide="zap" class="w-4 h-4"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="text-sm font-bold text-slate-900">MikroTik Burst Rate Generator</h3>
+                                        <p class="text-[11px] text-slate-500">Generate RouterOS `/ppp profile` rate string</p>
+                                    </div>
+                                </div>
+
+                                <div class="grid grid-cols-2 gap-2.5 mt-4">
+                                    <div>
+                                        <label class="text-[11px] font-medium text-slate-500 block mb-1">Max Down (Mbps)</label>
+                                        <input type="number" id="burst-down" value="50" oninput="calculateMikrotikBurst()" class="w-full px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500">
+                                    </div>
+                                    <div>
+                                        <label class="text-[11px] font-medium text-slate-500 block mb-1">Max Up (Mbps)</label>
+                                        <input type="number" id="burst-up" value="25" oninput="calculateMikrotikBurst()" class="w-full px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500">
+                                    </div>
+                                    <div>
+                                        <label class="text-[11px] font-medium text-slate-500 block mb-1">Burst Multiplier</label>
+                                        <select id="burst-mult" onchange="calculateMikrotikBurst()" class="w-full px-2.5 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500">
+                                            <option value="1.25">1.25x (+25%)</option>
+                                            <option value="1.5" selected>1.50x (+50%)</option>
+                                            <option value="2">2.00x (Double)</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-[11px] font-medium text-slate-500 block mb-1">Burst Time (sec)</label>
+                                        <input type="number" id="burst-time" value="16" oninput="calculateMikrotikBurst()" class="w-full px-3 py-1.5 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-500">
+                                    </div>
+                                </div>
+
+                                <div class="mt-4">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="text-[11px] font-semibold text-slate-600">RouterOS Rate-Limit String:</span>
+                                        <button onclick="copyRateLimit()" class="text-[11px] font-semibold text-indigo-600 hover:underline">Copy String</button>
+                                    </div>
+                                    <div id="mikrotik-rate-output" class="bg-slate-900 text-emerald-400 p-3 rounded-xl text-xs font-mono break-all select-all">
+                                        25M/50M 38M/75M 19M/38M 16/16 8 10M/20M
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Tool 3: BRAS Ping / Traceroute Terminal Simulator -->
+                        <div class="bg-slate-950 text-slate-200 rounded-2xl p-5 border border-slate-800 shadow-sm flex flex-col">
+                            <div class="flex items-center justify-between mb-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                                    <span class="text-xs font-mono text-slate-400 ml-1">admin@CCR2116-BRAS</span>
+                                </div>
+                                <span class="text-[10px] font-mono text-slate-500">SSH Console</span>
+                            </div>
+
+                            <div class="flex gap-1.5 mb-3">
+                                <select id="diag-tool-type" class="px-2 py-1.5 text-xs font-mono bg-slate-900 border border-slate-700 rounded-lg text-slate-200 outline-none">
+                                    <option value="ping">ping</option>
+                                    <option value="traceroute">traceroute</option>
+                                </select>
+                                <input type="text" id="diag-target" value="100.64.10.14" placeholder="Target IP or Domain" class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-mono bg-slate-900 border border-slate-700 rounded-lg text-white outline-none focus:border-brand-500">
+                                <button onclick="runNetworkDiagnostic()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-mono font-semibold rounded-lg transition-colors">Run</button>
+                            </div>
+
+                            <pre id="terminal-output" class="flex-1 bg-black/60 border border-slate-800/80 rounded-xl p-3 text-[11px] font-mono text-emerald-400 overflow-y-auto h-40 leading-relaxed">[admin@CCR2116-BRAS-01] > Ready. Select target IP and click Run.</pre>
+                        </div>
+
+                    </div>
+
+                    <!-- Live PPPoE Active Sessions Monitor -->
+                    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                        <div class="p-5 sm:px-6 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900">Active PPPoE Sessions (`/ppp/active`)</h3>
+                                <p class="text-xs text-slate-500">Live tunnels terminated on CCR2116-BRAS-01</p>
+                            </div>
+                            <button onclick="renderActiveSessions()" class="inline-flex items-center gap-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-xl transition-colors">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                                <span>Poll NAS</span>
+                            </button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
+                                        <th class="py-3 px-6">PPPoE User</th>
+                                        <th class="py-3 px-4">Caller-ID (MAC)</th>
+                                        <th class="py-3 px-4">Framed IP</th>
+                                        <th class="py-3 px-4">Uptime</th>
+                                        <th class="py-3 px-4">Live Rx / Tx</th>
+                                        <th class="py-3 px-6 text-right">Session Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="bras-sessions-body" class="divide-y divide-slate-100 text-sm font-mono">
+                                    <!-- Populated via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ========================================== -->
+                <!-- VIEW 6: SUPPORT TICKETS & WORK ORDERS      -->
+                <!-- ========================================== -->
+                <section id="view-tickets" class="view-section hidden space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">NOC Tickets & Fiber Field Work Orders</h2>
+                            <p class="text-xs text-slate-500">Track LOS alarms, new FTTH drop installations, and router replacements</p>
+                        </div>
+                        <button onclick="openTicketModal()" class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2 rounded-xl shadow-sm transition-all self-start">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Create Ticket / Work Order</span>
+                        </button>
+                    </div>
+
+                    <div id="tickets-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+                        <!-- Populated via JS -->
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODALS                                                                -->
+    <!-- ===================================================================== -->
+
+    <!-- Modal 1: Add / Edit Subscriber -->
+    <div id="customer-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <h3 class="font-bold text-slate-900">Provision PPPoE Subscriber</h3>
+                <button onclick="closeModal('customer-modal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="customer-form" onsubmit="saveSubscriber(event)" class="p-6 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name / Company *</label>
+                        <input type="text" id="sub-name" required placeholder="e.g. Sokha Telecom Co." class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Phone Number *</label>
+                        <input type="text" id="sub-phone" required placeholder="e.g. +855 12 889 410" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Installation Address / GPON ODP *</label>
+                    <input type="text" id="sub-address" required placeholder="e.g. St. 271, Chamkar Mon (ODP-04/P2)" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">PPPoE Username *</label>
+                        <input type="text" id="sub-pppoe-user" required placeholder="e.g. sokha_ftth09" class="w-full px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">PPPoE Secret / Password *</label>
+                        <input type="text" id="sub-pppoe-pass" required value="TNet@2026" class="w-full px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Bandwidth Plan *</label>
+                        <select id="sub-plan-select" required class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                            <!-- Populated dynamically -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Static / Framed IPv4 *</label>
+                        <input type="text" id="sub-ip" required placeholder="e.g. 100.64.10.55" class="w-full px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                    </div>
+                </div>
+
+                <div class="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('customer-modal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-sm">Provision & Sync RADIUS</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 2: Create Bandwidth Plan -->
+    <div id="plan-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <h3 class="font-bold text-slate-900">Configure Bandwidth Plan</h3>
+                <button onclick="closeModal('plan-modal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="plan-form" onsubmit="savePlan(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Plan Marketing Name *</label>
+                    <input type="text" id="plan-name" required placeholder="e.g. Ultra Gamer 200Mbps" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Download (Mbps) *</label>
+                        <input type="number" id="plan-down" required min="1" placeholder="200" class="w-full px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Upload (Mbps) *</label>
+                        <input type="number" id="plan-up" required min="1" placeholder="100" class="w-full px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Monthly Price (USD) *</label>
+                        <input type="number" id="plan-price" required min="1" step="0.01" placeholder="45.00" class="w-full px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">MikroTik PPP Profile *</label>
+                        <input type="text" id="plan-profile" required placeholder="prof-200m-fiber" class="w-full px-3.5 py-2 text-sm font-mono border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                    </div>
+                </div>
+                <div class="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('plan-modal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-sm">Save Tariff</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal 3: Printable Invoice Preview -->
+    <div id="invoice-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-8">
+            <div class="px-6 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50 no-print">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Tax Invoice Preview</span>
+                <div class="flex items-center gap-2">
+                    <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl transition-colors">
+                        <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                        <span>Print / Save PDF</span>
+                    </button>
+                    <button onclick="closeModal('invoice-modal')" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Printable Area -->
+            <div id="printable-invoice" class="p-8 space-y-6 bg-white">
+                <!-- Dynamically filled by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal 4: Create Support Ticket -->
+    <div id="ticket-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+                <h3 class="font-bold text-slate-900">New NOC Ticket / Field Order</h3>
+                <button onclick="closeModal('ticket-modal')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="ticket-form" onsubmit="saveTicket(event)" class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Subscriber *</label>
+                    <select id="ticket-sub-select" required class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                        <!-- Populated dynamically -->
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Category *</label>
+                        <select id="ticket-type" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                            <option value="Fiber LOS / Cut">Fiber LOS / Cut</option>
+                            <option value="New FTTH Install">New FTTH Install</option>
+                            <option value="Slow Speed / Latency">Slow Speed / Latency</option>
+                            <option value="ONU Replacement">ONU Replacement</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Priority *</label>
+                        <select id="ticket-priority" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 outline-none">
+                            <option value="High">High (SLA 2h)</option>
+                            <option value="Medium" selected>Medium (SLA 6h)</option>
+                            <option value="Low">Low (Scheduled)</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Issue Description / Optical Reading *</label>
+                    <textarea id="ticket-desc" rows="3" required placeholder="e.g. ONU showing red LOS light after storm. Dispatch splicer team to ODP-02." class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 outline-none"></textarea>
+                </div>
+                <div class="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('ticket-modal')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">Cancel</button>
+                    <button type="submit" class="px-5 py-2 text-sm font-semibold bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-sm">Dispatch Ticket</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- APPLICATION LOGIC & STATE MANAGEMENT                                  -->
+    <!-- ===================================================================== -->
+    <script>
+        // --- 1. INITIAL REALISTIC ISP DATASET ---
+        const DEFAULT_PLANS = [
+            { id: 'plan-1', name: 'Home Fiber 30Mbps', down: 30, up: 30, price: 18.00, profile: 'prof-home-30m', burst: '30M/30M 45M/45M 20M/20M 16/16' },
+            { id: 'plan-2', name: 'Home Pro 60Mbps', down: 60, up: 60, price: 28.00, profile: 'prof-home-60m', burst: '60M/60M 90M/90M 45M/45M 16/16' },
+            { id: 'plan-3', name: 'Business 100Mbps', down: 100, up: 100, price: 55.00, profile: 'prof-biz-100m', burst: '100M/100M 150M/150M 80M/80M 16/16' },
+            { id: 'plan-4', name: 'SME Fiber 250Mbps', down: 250, up: 250, price: 110.00, profile: 'prof-sme-250m', burst: '250M/250M 350M/350M 200M/200M 16/16' },
+            { id: 'plan-5', name: 'Dedicated DIA 500Mbps', down: 500, up: 500, price: 290.00, profile: 'prof-dia-500m', burst: '500M/500M 500M/500M 500M/500M 0/0' }
+        ];
+
+        const DEFAULT_SUBSCRIBERS = [
+            { id: 'SUB-1001', name: 'Vattanac Coffee Roasters', phone: '+855 12 440 192', address: 'St. 51, BKK1 (ODP-01/P4)', pppoeUser: 'vattanac_bkk1', pppoePass: 'vtn#8821', ip: '100.64.10.14', mac: '48:8F:5A:92:11:04', planId: 'plan-3', status: 'Online', uptime: '14d 06h 19m', rxRate: '42.4 Mbps', txRate: '18.1 Mbps' },
+            { id: 'SUB-1002', name: 'Channary Meas', phone: '+855 93 771 204', address: 'Borey Peng Huoth, Villa 12', pppoeUser: 'channary_ftth', pppoePass: 'cm2026!$', ip: '100.64.10.15', mac: 'DC:2C:6E:19:44:8B', planId: 'plan-2', status: 'Online', uptime: '6d 21h 04m', rxRate: '19.8 Mbps', txRate: '4.2 Mbps' },
+            { id: 'SUB-1003', name: 'Mekong Logistics Hub', phone: '+855 17 902 331', address: 'National Rd 2, Chak Angre', pppoeUser: 'mekong_dia01', pppoePass: 'mkg@9910', ip: '103.45.12.88', mac: '74:4D:28:AA:01:9F', planId: 'plan-5', status: 'Online', uptime: '48d 12h 55m', rxRate: '312.5 Mbps', txRate: '198.0 Mbps' },
+            { id: 'SUB-1004', name: 'Dara Pich', phone: '+855 89 312 550', address: 'St. 360, Boeung Keng Kang 3', pppoeUser: 'dara_home30', pppoePass: 'dr#4412', ip: '100.64.10.19', mac: '18:FD:74:33:C0:21', planId: 'plan-1', status: 'Suspended', uptime: '0s', rxRate: '0 Mbps', txRate: '0 Mbps' },
+            { id: 'SUB-1005', name: 'Blue Sky Dental Clinic', phone: '+855 11 654 890', address: 'Monivong Blvd, Bldg 402', pppoeUser: 'bluesky_clinic', pppoePass: 'bsd@774', ip: '100.64.10.22', mac: '2C:C8:1B:67:E2:10', planId: 'plan-4', status: 'Online', uptime: '22d 03h 41m', rxRate: '118.2 Mbps', txRate: '54.6 Mbps' },
+            { id: 'SUB-1006', name: 'Sovannarith Keo', phone: '+855 77 219 008', address: 'Toul Tom Poung, St. 155', pppoeUser: 'sovann_ttp', pppoePass: 'svk12345', ip: '100.64.10.27', mac: 'B8:69:F4:81:09:3D', planId: 'plan-1', status: 'Offline', uptime: '0s', rxRate: '0 Mbps', txRate: '0 Mbps' },
+            { id: 'SUB-1007', name: 'Apex Co-Working Space', phone: '+855 15 882 910', address: 'Norodom Blvd, Floor 8', pppoeUser: 'apex_cowork', pppoePass: 'apx#2026', ip: '103.45.12.92', mac: '08:55:31:5D:7A:44', planId: 'plan-4', status: 'Online', uptime: '11d 18h 12m', rxRate: '164.0 Mbps', txRate: '89.3 Mbps' }
+        ];
+
+        const DEFAULT_INVOICES = [
+            { id: 'INV-2026-0841', subId: 'SUB-1003', period: 'Dec 2026', dueDate: '2026-12-10', amount: 290.00, lateFee: 0, status: 'Paid', paidDate: '2026-12-03' },
+            { id: 'INV-2026-0842', subId: 'SUB-1001', period: 'Dec 2026', dueDate: '2026-12-10', amount: 55.00, lateFee: 0, status: 'Paid', paidDate: '2026-12-05' },
+            { id: 'INV-2026-0843', subId: 'SUB-1005', period: 'Dec 2026', dueDate: '2026-12-12', amount: 110.00, lateFee: 0, status: 'Unpaid', paidDate: null },
+            { id: 'INV-2026-0844', subId: 'SUB-1004', period: 'Nov 2026', dueDate: '2026-11-25', amount: 18.00, lateFee: 5.00, status: 'Overdue', paidDate: null },
+            { id: 'INV-2026-0845', subId: 'SUB-1002', period: 'Dec 2026', dueDate: '2026-12-15', amount: 28.00, lateFee: 0, status: 'Paid', paidDate: '2026-12-06' },
+            { id: 'INV-2026-0846', subId: 'SUB-1006', period: 'Nov 2026', dueDate: '2026-11-28', amount: 18.00, lateFee: 0, status: 'Overdue', paidDate: null },
+            { id: 'INV-2026-0847', subId: 'SUB-1007', period: 'Dec 2026', dueDate: '2026-12-14', amount: 110.00, lateFee: 0, status: 'Unpaid', paidDate: null }
+        ];
+
+        const DEFAULT_TICKETS = [
+            { id: 'TKT-409', subId: 'SUB-1006', type: 'Fiber LOS / Cut', priority: 'High', status: 'Open', created: '2 hours ago', desc: 'ONU optical power dropped to -38dBm (LOS). Suspected drop cable snap near St. 155 pole.' },
+            { id: 'TKT-408', subId: 'SUB-1001', type: 'Slow Speed / Latency', priority: 'Medium', status: 'In Progress', created: 'Yesterday', desc: 'Customer requested static public IP migration and port forwarding for POS server.' },
+            { id: 'TKT-407', subId: 'SUB-1007', type: 'New FTTH Install', priority: 'Low', status: 'Resolved', created: '3 days ago', desc: 'Installed Huawei EG8145V5 bridge mode ONU and verified 250Mbps symmetrical speedtest.' }
+        ];
+
+        const DEFAULT_CUTOFF_LOGS = [
+            {
+                timestamp: '2026-11-29 00:05:02',
+                subName: 'Dara Pich',
+                pppoeUser: 'dara_home30',
+                invoiceId: 'INV-2026-0844',
+                reason: 'Due 2026-11-25 + 3d grace exceeded',
+                action: 'Walled Garden (Expired_Pool)',
+                command: '/ppp secret set [find name="dara_home30"] profile=Expired_Profile; /ppp active remove [find name="dara_home30"]'
+            }
+        ];
+
+        // State container
+        let state = {
+            plans: [],
+            subscribers: [],
+            invoices: [],
+            tickets: [],
+            invoiceFilter: 'ALL',
+            simDate: '2026-12-08',
+            cutoffConfig: {
+                enabled: true,
+                graceDays: 3,
+                mode: 'walled_garden',
+                autoRestore: true
+            },
+            cutoffLogs: []
+        };
+
+        // Load or Initialize State
+        function initState() {
+            const saved = localStorage.getItem('telnet_isp_state_v2');
+            if (saved) {
+                try {
+                    state = JSON.parse(saved);
+                    if (!state.cutoffConfig) {
+                        state.cutoffConfig = { enabled: true, graceDays: 3, mode: 'walled_garden', autoRestore: true };
+                    }
+                    if (!state.simDate) state.simDate = '2026-12-08';
+                    if (!state.cutoffLogs) state.cutoffLogs = JSON.parse(JSON.stringify(DEFAULT_CUTOFF_LOGS));
+                } catch (e) {
+                    loadDefaults();
+                }
+            } else {
+                loadDefaults();
+            }
+        }
+
+        function loadDefaults() {
+            state.plans = JSON.parse(JSON.stringify(DEFAULT_PLANS));
+            state.subscribers = JSON.parse(JSON.stringify(DEFAULT_SUBSCRIBERS));
+            state.invoices = JSON.parse(JSON.stringify(DEFAULT_INVOICES));
+            state.tickets = JSON.parse(JSON.stringify(DEFAULT_TICKETS));
+            state.invoiceFilter = 'ALL';
+            state.simDate = '2026-12-08';
+            state.cutoffConfig = {
+                enabled: true,
+                graceDays: 3,
+                mode: 'walled_garden',
+                autoRestore: true
+            };
+            state.cutoffLogs = JSON.parse(JSON.stringify(DEFAULT_CUTOFF_LOGS));
+            saveState();
+        }
+
+        function saveState() {
+            localStorage.setItem('telnet_isp_state_v2', JSON.stringify(state));
+        }
+
+        function resetDemoData() {
+            localStorage.removeItem('telnet_isp_state_v2');
+            loadDefaults();
+            refreshAllViews();
+            showToast('Demo ISP database reset to factory defaults', 'info');
+        }
+
+        // --- 2. NAVIGATION & UI HELPERS ---
+        const VIEW_META = {
+            dashboard: { title: 'Dashboard Overview', subtitle: 'Real-time subscriber telemetry, RADIUS billing & core throughput' },
+            customers: { title: 'PPPoE Subscribers', subtitle: 'Manage RADIUS secrets, static IP pools & session isolation' },
+            packages: { title: 'Bandwidth Plans & Tariffs', subtitle: 'Configure symmetrical/asymmetrical fiber profiles & burst queues' },
+            billing: { title: 'Billing & Invoicing', subtitle: 'Automated monthly billing cycles, payment reconciliation & PDF invoices' },
+            autocutoff: { title: 'Auto-Cutoff Engine & Scheduler', subtitle: 'Configure deadline grace periods, Walled Garden isolation & RouterOS automation' },
+            network: { title: 'MikroTik BRAS & NOC Tools', subtitle: 'Core router telemetry, IPv4 CIDR subnetting & RouterOS diagnostics' },
+            tickets: { title: 'Support Tickets & Work Orders', subtitle: 'FTTH field dispatch, LOS troubleshooting & SLA tracking' }
+        };
+
+        function switchTab(tabId) {
+            // Hide all sections
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden'));
+            // Show target section
+            const target = document.getElementById(`view-${tabId}`);
+            if (target) target.classList.remove('hidden');
+
+            // Update sidebar button styling
+            document.querySelectorAll('.nav-item').forEach(btn => {
+                if (btn.dataset.nav === tabId) {
+                    btn.className = 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all bg-brand-600 text-white shadow-md shadow-brand-600/20';
+                } else {
+                    btn.className = 'nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800/70 transition-all';
+                }
+            });
+
+            // Update header title
+            if (VIEW_META[tabId]) {
+                document.getElementById('page-title').textContent = VIEW_META[tabId].title;
+                document.getElementById('page-subtitle').textContent = VIEW_META[tabId].subtitle;
+            }
+
+            // Close mobile sidebar if open
+            const sidebar = document.getElementById('sidebar');
+            if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+                toggleSidebar();
+            }
+
+            refreshAllViews();
+        }
+
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            sidebar.classList.toggle('-translate-x-full');
+            backdrop.classList.toggle('hidden');
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-slate-900 text-white border-emerald-500/50',
+                warning: 'bg-amber-950 text-amber-100 border-amber-500/50',
+                error: 'bg-rose-950 text-rose-100 border-rose-500/50',
+                info: 'bg-slate-900 text-brand-200 border-brand-500/50'
+            };
+            const icons = {
+                success: 'check-circle-2',
+                warning: 'alert-triangle',
+                error: 'x-circle',
+                info: 'info'
+            };
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-medium transition-all transform translate-y-2 opacity-0 ${colors[type] || colors.success}`;
+            toast.innerHTML = `<i data-lucide="${icons[type] || 'check-circle-2'}" class="w-4 h-4 shrink-0 text-emerald-400"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        function getPlanById(planId) {
+            return state.plans.find(p => p.id === planId) || { name: 'Custom Plan', down: 50, up: 50, price: 25, profile: 'default' };
+        }
+
+        function getSubscriberById(subId) {
+            return state.subscribers.find(s => s.id === subId) || { name: 'Unknown Subscriber', pppoeUser: 'unknown', address: 'N/A', ip: '0.0.0.0' };
+        }
+
+        function handleGlobalSearch(e) {
+            const val = e.target.value.trim();
+            if (val.length > 0) {
+                switchTab('customers');
+                const subInput = document.getElementById('sub-search');
+                subInput.value = val;
+                renderCustomers();
+            }
+        }
+
+        // --- 3. DASHBOARD & CHARTS ---
+        let revenueChartInstance = null;
+        let trafficChartInstance = null;
+        let trafficDataRx = [1210, 1290, 1340, 1280, 1410, 1390, 1450, 1420];
+        let trafficDataTx = [340, 360, 390, 375, 410, 405, 430, 415];
+
+        function updateDashboardKPIs() {
+            const totalSubs = state.subscribers.length;
+            const onlineSubs = state.subscribers.filter(s => s.status === 'Online').length;
+            const suspendedSubs = state.subscribers.filter(s => s.status === 'Suspended').length;
+            const activeAccounts = totalSubs - suspendedSubs;
+
+            // Calculate MRR & Collected
+            let mrr = 0;
+            state.subscribers.forEach(s => {
+                if (s.status !== 'Suspended') {
+                    mrr += getPlanById(s.planId).price;
+                }
+            });
+
+            const paidSum = state.invoices
+                .filter(i => i.status === 'Paid')
+                .reduce((acc, inv) => acc + inv.amount + inv.lateFee, 0);
+
+            const overdueInvoices = state.invoices.filter(i => i.status === 'Overdue');
+            const overdueSum = overdueInvoices.reduce((acc, inv) => acc + inv.amount + inv.lateFee, 0);
+
+            // Update DOM KPIs
+            document.getElementById('kpi-active-subs').textContent = activeAccounts;
+            document.getElementById('kpi-subs-breakdown').textContent = `${suspendedSubs} suspended • ${totalSubs} total accounts`;
+            document.getElementById('kpi-monthly-rev').textContent = `$${paidSum.toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+            document.getElementById('kpi-mrr-target').textContent = `Projected MRR: $${mrr.toFixed(2)}/mo`;
+            document.getElementById('kpi-overdue-amount').textContent = `$${overdueSum.toFixed(2)}`;
+            document.getElementById('kpi-overdue-count').textContent = `${overdueInvoices.length} invoice${overdueInvoices.length === 1 ? '' : 's'}`;
+            document.getElementById('kpi-pppoe-sessions').textContent = onlineSubs;
+
+            // Update Sidebar Badges
+            document.getElementById('nav-sub-count').textContent = totalSubs;
+            document.getElementById('nav-overdue-badge').textContent = overdueInvoices.length;
+            const openTickets = state.tickets.filter(t => t.status !== 'Resolved').length;
+            document.getElementById('nav-ticket-badge').textContent = openTickets;
+
+            // Render Recent Invoices on Dashboard
+            const tbody = document.getElementById('dashboard-recent-invoices');
+            const recent = [...state.invoices].reverse().slice(0, 5);
+            tbody.innerHTML = recent.map(inv => {
+                const sub = getSubscriberById(inv.subId);
+                const total = (inv.amount + inv.lateFee).toFixed(2);
+                const badgeClass = inv.status === 'Paid'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : inv.status === 'Overdue'
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : 'bg-amber-50 text-amber-700 border-amber-200';
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-3 px-6 font-mono text-xs font-semibold text-slate-800">${inv.id}</td>
+                        <td class="py-3 px-4">
+                            <div class="font-medium text-slate-900 text-xs">${sub.name}</div>
+                            <div class="text-[11px] font-mono text-slate-400">${sub.pppoeUser}</div>
+                        </td>
+                        <td class="py-3 px-4 font-mono text-xs font-semibold text-slate-900">$${total}</td>
+                        <td class="py-3 px-4">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${badgeClass}">${inv.status}</span>
+                        </td>
+                        <td class="py-3 px-6 text-right">
+                            <button onclick="openInvoicePreview('${inv.id}')" class="text-xs font-semibold text-brand-600 hover:text-brand-800">Receipt</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function initCharts() {
+            const revCtx = document.getElementById('revenueChart').getContext('2d');
+            revenueChartInstance = new Chart(revCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                    datasets: [
+                        {
+                            label: 'Collected ($)',
+                            data: [4820, 5190, 5480, 5910, 6240, 6750],
+                            backgroundColor: '#2563eb',
+                            borderRadius: 6,
+                            barPercentage: 0.55
+                        },
+                        {
+                            label: 'Total Invoiced ($)',
+                            data: [5100, 5400, 5750, 6150, 6500, 7120],
+                            backgroundColor: '#cbd5e1',
+                            borderRadius: 6,
+                            barPercentage: 0.55
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: { font: { family: 'JetBrains Mono', size: 11 }, callback: v => '$' + v }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: 'Inter', size: 11 } }
+                        }
+                    }
+                }
+            });
+
+            const trafCtx = document.getElementById('trafficChart').getContext('2d');
+            trafficChartInstance = new Chart(trafCtx, {
+                type: 'line',
+                data: {
+                    labels: ['-35s', '-30s', '-25s', '-20s', '-15s', '-10s', '-5s', 'Now'],
+                    datasets: [
+                        {
+                            label: 'Download (Mbps)',
+                            data: trafficDataRx,
+                            borderColor: '#2563eb',
+                            backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            borderWidth: 2,
+                            pointRadius: 2
+                        },
+                        {
+                            label: 'Upload (Mbps)',
+                            data: trafficDataTx,
+                            borderColor: '#6366f1',
+                            backgroundColor: 'transparent',
+                            tension: 0.4,
+                            borderWidth: 2,
+                            pointRadius: 2
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: { duration: 400 },
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: '#f1f5f9' },
+                            ticks: { font: { family: 'JetBrains Mono', size: 10 } }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { font: { family: 'JetBrains Mono', size: 10 } }
+                        }
+                    }
+                }
+            });
+
+            // Simulate live BRAS traffic jitter every 4 seconds
+            setInterval(() => {
+                const nextRx = Math.floor(1320 + Math.random() * 240);
+                const nextTx = Math.floor(380 + Math.random() * 95);
+                trafficDataRx.shift();
+                trafficDataRx.push(nextRx);
+                trafficDataTx.shift();
+                trafficDataTx.push(nextTx);
+
+                if (trafficChartInstance) {
+                    trafficChartInstance.update('none');
+                }
+                const rxEl = document.getElementById('live-rx-speed');
+                const txEl = document.getElementById('live-tx-speed');
+                if (rxEl) rxEl.textContent = `${nextRx.toLocaleString()} Mbps`;
+                if (txEl) txEl.textContent = `${nextTx.toLocaleString()} Mbps`;
+            }, 4000);
+        }
+
+        // --- 4. CUSTOMERS & PPPoE SUBSCRIBERS ---
+        function populatePlanDropdowns() {
+            const filterSelect = document.getElementById('sub-plan-filter');
+            const modalSelect = document.getElementById('sub-plan-select');
+            const ticketSubSelect = document.getElementById('ticket-sub-select');
+
+            if (filterSelect) {
+                const currentVal = filterSelect.value;
+                filterSelect.innerHTML = `<option value="ALL">All Bandwidth Plans</option>` +
+                    state.plans.map(p => `<option value="${p.id}">${p.name} ($${p.price})</option>`).join('');
+                filterSelect.value = currentVal || 'ALL';
+            }
+
+            if (modalSelect) {
+                modalSelect.innerHTML = state.plans.map(p =>
+                    `<option value="${p.id}">${p.name} — ${p.down}M/${p.up}M ($${p.price.toFixed(2)}/mo)</option>`
+                ).join('');
+            }
+
+            if (ticketSubSelect) {
+                ticketSubSelect.innerHTML = state.subscribers.map(s =>
+                    `<option value="${s.id}">${s.name} (${s.pppoeUser})</option>`
+                ).join('');
+            }
+        }
+
+        function renderCustomers() {
+            const query = (document.getElementById('sub-search')?.value || '').toLowerCase();
+            const statusFilter = document.getElementById('sub-status-filter')?.value || 'ALL';
+            const planFilter = document.getElementById('sub-plan-filter')?.value || 'ALL';
+
+            const filtered = state.subscribers.filter(sub => {
+                const matchesSearch = sub.name.toLowerCase().includes(query) ||
+                    sub.pppoeUser.toLowerCase().includes(query) ||
+                    sub.ip.includes(query) ||
+                    sub.mac.toLowerCase().includes(query);
+                const matchesStatus = statusFilter === 'ALL' || sub.status === statusFilter;
+                const matchesPlan = planFilter === 'ALL' || sub.planId === planFilter;
+                return matchesSearch && matchesStatus && matchesPlan;
+            });
+
+            const tbody = document.getElementById('customers-table-body');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 text-sm">No PPPoE subscribers match your filter criteria.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(sub => {
+                const plan = getPlanById(sub.planId);
+                let statusBadge = '';
+                if (sub.status === 'Online') {
+                    statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Online</span>`;
+                } else if (sub.status === 'Offline') {
+                    statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200"><span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Offline</span>`;
+                } else {
+                    statusBadge = `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Suspended</span>`;
+                }
+
+                const toggleBtn = sub.status === 'Suspended'
+                    ? `<button onclick="toggleSubscriberStatus('${sub.id}')" class="px-2.5 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors">Activate</button>`
+                    : `<button onclick="toggleSubscriberStatus('${sub.id}')" class="px-2.5 py-1.5 text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg transition-colors">Suspend</button>`;
+
+                return `
+                    <tr class="hover:bg-slate-50/70 transition-colors">
+                        <td class="py-4 px-6">
+                            <div class="font-semibold text-slate-900">${sub.name}</div>
+                            <div class="text-xs text-slate-500 mt-0.5">${sub.address}</div>
+                            <div class="text-[11px] text-slate-400 font-mono mt-0.5">${sub.phone}</div>
+                        </td>
+                        <td class="py-4 px-4 font-mono">
+                            <div class="text-xs font-semibold text-brand-700 bg-brand-50 inline-block px-2 py-0.5 rounded">${sub.pppoeUser}</div>
+                            <div class="text-[11px] text-slate-400 mt-1">MAC: ${sub.mac}</div>
+                        </td>
+                        <td class="py-4 px-4 font-mono">
+                            <div class="text-xs font-semibold text-slate-800">${sub.ip}</div>
+                            <div class="text-[11px] text-slate-400">NAS: CCR2116-01</div>
+                        </td>
+                        <td class="py-4 px-4">
+                            <div class="text-xs font-semibold text-slate-900">${plan.name}</div>
+                            <div class="text-[11px] font-mono text-slate-500">${plan.down}M / ${plan.up}M • $${plan.price.toFixed(2)}/mo</div>
+                        </td>
+                        <td class="py-4 px-4">
+                            ${statusBadge}
+                            <div class="text-[11px] font-mono text-slate-400 mt-1">${sub.status === 'Online' ? 'Up: ' + sub.uptime : 'Isolated Pool'}</div>
+                        </td>
+                        <td class="py-4 px-6 text-right space-x-1.5 whitespace-nowrap">
+                            <button onclick="kickPPPoESession('${sub.id}')" title="Send RADIUS Disconnect-Request (PoD)" class="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                            </button>
+                            ${toggleBtn}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function openCustomerModal() {
+            populatePlanDropdowns();
+            // Auto-suggest next IP
+            const nextOctet = 30 + state.subscribers.length;
+            document.getElementById('sub-ip').value = `100.64.10.${nextOctet}`;
+            document.getElementById('customer-modal').classList.remove('hidden');
+            document.getElementById('customer-modal').classList.add('flex');
+        }
+
+        function saveSubscriber(e) {
+            e.preventDefault();
+            const newSub = {
+                id: 'SUB-' + (1001 + state.subscribers.length),
+                name: document.getElementById('sub-name').value.trim(),
+                phone: document.getElementById('sub-phone').value.trim(),
+                address: document.getElementById('sub-address').value.trim(),
+                pppoeUser: document.getElementById('sub-pppoe-user').value.trim(),
+                pppoePass: document.getElementById('sub-pppoe-pass').value.trim(),
+                planId: document.getElementById('sub-plan-select').value,
+                ip: document.getElementById('sub-ip').value.trim(),
+                mac: '48:8F:5A:' + Math.floor(10 + Math.random() * 89) + ':' + Math.floor(10 + Math.random() * 89) + ':A1',
+                status: 'Online',
+                uptime: '0d 00h 01m',
+                rxRate: '12.4 Mbps',
+                txRate: '3.1 Mbps'
+            };
+
+            state.subscribers.unshift(newSub);
+            saveState();
+            closeModal('customer-modal');
+            document.getElementById('customer-form').reset();
+            refreshAllViews();
+            showToast(`Provisioned ${newSub.pppoeUser} (${newSub.ip}) on CCR2116-BRAS-01`);
+        }
+
+        function toggleSubscriberStatus(subId) {
+            const sub = state.subscribers.find(s => s.id === subId);
+            if (!sub) return;
+            if (sub.status === 'Suspended') {
+                sub.status = 'Online';
+                sub.uptime = '0d 00h 01m';
+                showToast(`RADIUS CoA: Restored ${sub.pppoeUser} to active bandwidth profile`);
+            } else {
+                sub.status = 'Suspended';
+                sub.uptime = '0s';
+                sub.rxRate = '0 Mbps';
+                sub.txRate = '0 Mbps';
+                showToast(`RADIUS CoA: Moved ${sub.pppoeUser} to isolated non-payment pool`, 'warning');
+            }
+            saveState();
+            refreshAllViews();
+        }
+
+        function kickPPPoESession(subId) {
+            const sub = state.subscribers.find(s => s.id === subId);
+            if (!sub) return;
+            if (sub.status === 'Suspended') {
+                showToast(`Cannot reconnect ${sub.pppoeUser}: Account is suspended`, 'error');
+                return;
+            }
+            sub.status = 'Online';
+            sub.uptime = '0d 00h 01m';
+            saveState();
+            refreshAllViews();
+            showToast(`RADIUS PoD sent: ${sub.pppoeUser} session re-established`, 'info');
+        }
+
+        // --- 5. PACKAGES & BANDWIDTH PLANS ---
+        function renderPlans() {
+            const grid = document.getElementById('plans-grid');
+            grid.innerHTML = state.plans.map(plan => {
+                const subCount = state.subscribers.filter(s => s.planId === plan.id).length;
+                return `
+                    <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <span class="text-[11px] font-mono font-semibold text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded-md">${plan.profile}</span>
+                                    <h3 class="text-lg font-bold text-slate-900 mt-2">${plan.name}</h3>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-2xl font-bold text-slate-900">$${plan.price.toFixed(0)}</span>
+                                    <span class="text-xs text-slate-400 block">/month</span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3 my-5 p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                                <div>
+                                    <span class="text-[11px] text-slate-500 flex items-center gap-1">
+                                        <i data-lucide="arrow-down-circle" class="w-3.5 h-3.5 text-emerald-500"></i> Download
+                                    </span>
+                                    <span class="text-base font-mono font-bold text-slate-900 mt-0.5 block">${plan.down} Mbps</span>
+                                </div>
+                                <div>
+                                    <span class="text-[11px] text-slate-500 flex items-center gap-1">
+                                        <i data-lucide="arrow-up-circle" class="w-3.5 h-3.5 text-indigo-500"></i> Upload
+                                    </span>
+                                    <span class="text-base font-mono font-bold text-slate-900 mt-0.5 block">${plan.up} Mbps</span>
+                                </div>
+                            </div>
+
+                            <div class="text-[11px] font-mono text-slate-500 bg-slate-900 text-slate-300 px-3 py-2 rounded-lg truncate">
+                                rate-limit="${plan.burst}"
+                            </div>
+                        </div>
+
+                        <div class="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+                            <span class="text-slate-500 font-medium">${subCount} active subscriber${subCount === 1 ? '' : 's'}</span>
+                            <button onclick="deletePlan('${plan.id}')" class="text-rose-600 hover:text-rose-700 font-semibold">Remove</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function openPlanModal() {
+            document.getElementById('plan-modal').classList.remove('hidden');
+            document.getElementById('plan-modal').classList.add('flex');
+        }
+
+        function savePlan(e) {
+            e.preventDefault();
+            const down = parseInt(document.getElementById('plan-down').value, 10);
+            const up = parseInt(document.getElementById('plan-up').value, 10);
+            const price = parseFloat(document.getElementById('plan-price').value);
+            const name = document.getElementById('plan-name').value.trim();
+            const profile = document.getElementById('plan-profile').value.trim();
+
+            const newPlan = {
+                id: 'plan-' + Date.now(),
+                name,
+                down,
+                up,
+                price,
+                profile,
+                burst: `${up}M/${down}M ${Math.round(up * 1.5)}M/${Math.round(down * 1.5)}M ${Math.round(up * 0.75)}M/${Math.round(down * 0.75)}M 16/16`
+            };
+
+            state.plans.push(newPlan);
+            saveState();
+            closeModal('plan-modal');
+            document.getElementById('plan-form').reset();
+            refreshAllViews();
+            showToast(`Created tariff "${name}" & pushed profile to MikroTik`);
+        }
+
+        function deletePlan(planId) {
+            if (state.plans.length <= 1) {
+                showToast('At least one bandwidth plan must remain active', 'error');
+                return;
+            }
+            const inUse = state.subscribers.some(s => s.planId === planId);
+            if (inUse) {
+                showToast('Cannot delete plan currently assigned to subscribers', 'warning');
+                return;
+            }
+            state.plans = state.plans.filter(p => p.id !== planId);
+            saveState();
+            refreshAllViews();
+            showToast('Bandwidth plan removed', 'info');
+        }
+
+        // --- 6. BILLING & INVOICING ---
+        function filterInvoices(status) {
+            state.invoiceFilter = status;
+            document.querySelectorAll('.inv-filter-btn').forEach(btn => {
+                if (btn.dataset.invFilter === status) {
+                    btn.className = 'inv-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 text-white transition-all';
+                } else {
+                    btn.className = 'inv-filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all';
+                }
+            });
+            renderInvoices();
+        }
+
+        function renderInvoices() {
+            const list = state.invoiceFilter === 'ALL'
+                ? state.invoices
+                : state.invoices.filter(i => i.status === state.invoiceFilter);
+
+            const tbody = document.getElementById('invoices-table-body');
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 text-sm">No invoices found for filter "${state.invoiceFilter}".</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = [...list].reverse().map(inv => {
+                const sub = getSubscriberById(inv.subId);
+                const total = (inv.amount + inv.lateFee).toFixed(2);
+                const badgeClass = inv.status === 'Paid'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : inv.status === 'Overdue'
+                        ? 'bg-rose-50 text-rose-700 border-rose-200'
+                        : 'bg-amber-50 text-amber-700 border-amber-200';
+
+                const payBtn = inv.status !== 'Paid'
+                    ? `<button onclick="markInvoicePaid('${inv.id}')" class="px-2.5 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors">Record Payment</button>`
+                    : `<span class="text-[11px] font-mono text-slate-400">Paid ${inv.paidDate}</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50/70 transition-colors">
+                        <td class="py-3.5 px-6 font-mono text-xs font-bold text-slate-900">${inv.id}</td>
+                        <td class="py-3.5 px-4">
+                            <div class="font-semibold text-slate-900 text-xs">${sub.name}</div>
+                            <div class="text-[11px] font-mono text-slate-500">${sub.pppoeUser}</div>
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <div class="text-xs font-medium text-slate-800">${inv.period}</div>
+                            <div class="text-[11px] font-mono text-slate-400">Due: ${inv.dueDate}</div>
+                        </td>
+                        <td class="py-3.5 px-4 font-mono">
+                            <div class="text-xs font-bold text-slate-900">$${total}</div>
+                            ${inv.lateFee > 0 ? `<div class="text-[10px] text-rose-600">Incl. $${inv.lateFee.toFixed(2)} late fee</div>` : ''}
+                        </td>
+                        <td class="py-3.5 px-4">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${badgeClass}">${inv.status}</span>
+                        </td>
+                        <td class="py-3.5 px-6 text-right space-x-2 whitespace-nowrap">
+                            ${payBtn}
+                            <button onclick="openInvoicePreview('${inv.id}')" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors">View / Print</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function markInvoicePaid(invId) {
+            const inv = state.invoices.find(i => i.id === invId);
+            if (!inv) return;
+            inv.status = 'Paid';
+            inv.paidDate = state.simDate || new Date().toISOString().split('T')[0];
+
+            // Automatically unsuspend subscriber if Auto-Restore is enabled
+            const sub = state.subscribers.find(s => s.id === inv.subId);
+            if (sub && sub.status === 'Suspended' && state.cutoffConfig.autoRestore) {
+                const plan = getPlanById(sub.planId);
+                sub.status = 'Online';
+                sub.uptime = '0d 00h 01m';
+                sub.rxRate = '14.2 Mbps';
+                sub.txRate = '3.8 Mbps';
+
+                state.cutoffLogs.unshift({
+                    timestamp: `${state.simDate} ${new Date().toTimeString().slice(0, 8)}`,
+                    subName: sub.name,
+                    pppoeUser: sub.pppoeUser,
+                    invoiceId: inv.id,
+                    reason: 'Invoice settled (Auto-Restore)',
+                    action: `Restored (${plan.profile})`,
+                    command: `/ppp secret set [find name="${sub.pppoeUser}"] disabled=no profile=${plan.profile}; /ppp active remove [find name="${sub.pppoeUser}"]`
+                });
+            }
+
+            saveState();
+            refreshAllViews();
+            showToast(`Payment recorded for ${inv.id}. Subscriber RADIUS profile active.`);
+        }
+
+        function applyOverdueLateFees() {
+            let count = 0;
+            state.invoices.forEach(inv => {
+                if (inv.status === 'Overdue' && inv.lateFee === 0) {
+                    inv.lateFee = 5.00;
+                    count++;
+                }
+            });
+            saveState();
+            refreshAllViews();
+            if (count > 0) {
+                showToast(`Applied $5.00 late fee to ${count} overdue invoice(s)`, 'warning');
+            } else {
+                showToast('All overdue invoices already include late fees', 'info');
+            }
+        }
+
+        function generateMonthlyInvoices() {
+            let generated = 0;
+            const periodLabel = 'Jan 2027';
+            state.subscribers.forEach((sub, idx) => {
+                const exists = state.invoices.some(i => i.subId === sub.id && i.period === periodLabel);
+                if (!exists && sub.status !== 'Suspended') {
+                    const plan = getPlanById(sub.planId);
+                    state.invoices.push({
+                        id: `INV-2027-${100 + state.invoices.length + idx}`,
+                        subId: sub.id,
+                        period: periodLabel,
+                        dueDate: '2027-01-10',
+                        amount: plan.price,
+                        lateFee: 0,
+                        status: 'Unpaid',
+                        paidDate: null
+                    });
+                    generated++;
+                }
+            });
+
+            saveState();
+            refreshAllViews();
+            if (generated > 0) {
+                showToast(`Generated ${generated} new invoices for ${periodLabel}`);
+            } else {
+                showToast(`Billing cycle for ${periodLabel} is already up to date`, 'info');
+            }
+        }
+
+        function openInvoicePreview(invId) {
+            const inv = state.invoices.find(i => i.id === invId);
+            if (!inv) return;
+            const sub = getSubscriberById(inv.subId);
+            const plan = getPlanById(sub.planId);
+            const total = (inv.amount + inv.lateFee).toFixed(2);
+
+            const container = document.getElementById('printable-invoice');
+            container.innerHTML = `
+                <div class="flex flex-col sm:flex-row justify-between items-start gap-4 border-b border-slate-200 pb-6">
+                    <div>
+                        <div class="flex items-center gap-2 text-brand-600 font-bold text-xl">
+                            <span>TELNET.ISP</span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1">Telnet Fiber & Cloud Communications Ltd.<br>No. 142 Monivong Blvd, Phnom Penh<br>NOC Billing Support: billing@telnet-isp.net</p>
+                    </div>
+                    <div class="sm:text-right">
+                        <span class="text-xs font-mono uppercase tracking-wider px-2.5 py-1 rounded font-bold ${inv.status === 'Paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${inv.status}</span>
+                        <h2 class="text-xl font-mono font-bold text-slate-900 mt-2">${inv.id}</h2>
+                        <p class="text-xs text-slate-500">Billing Cycle: ${inv.period}<br>Due Date: ${inv.dueDate}</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-100 text-xs">
+                    <div>
+                        <span class="text-slate-400 uppercase font-semibold text-[10px]">Billed To</span>
+                        <p class="font-bold text-slate-900 text-sm mt-0.5">${sub.name}</p>
+                        <p class="text-slate-600 mt-0.5">${sub.address}</p>
+                        <p class="text-slate-500 font-mono mt-0.5">${sub.phone}</p>
+                    </div>
+                    <div class="sm:text-right">
+                        <span class="text-slate-400 uppercase font-semibold text-[10px]">Technical Circuit ID</span>
+                        <p class="font-mono font-semibold text-slate-800 mt-0.5">PPPoE: ${sub.pppoeUser}</p>
+                        <p class="font-mono text-slate-600 mt-0.5">IPv4: ${sub.ip}</p>
+                        <p class="font-mono text-slate-500 mt-0.5">Profile: ${plan.profile}</p>
+                    </div>
+                </div>
+
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="border-b-2 border-slate-200 text-slate-500 uppercase">
+                            <th class="py-2.5">Description</th>
+                            <th class="py-2.5 text-center">Speed Tier</th>
+                            <th class="py-2.5 text-right">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <tr>
+                            <td class="py-3.5">
+                                <div class="font-semibold text-slate-900">${plan.name} — Monthly Subscription</div>
+                                <div class="text-slate-500">Dedicated FTTH GPON access (${inv.period})</div>
+                            </td>
+                            <td class="py-3.5 text-center font-mono">${plan.down}M / ${plan.up}M</td>
+                            <td class="py-3.5 text-right font-mono font-semibold">$${inv.amount.toFixed(2)}</td>
+                        </tr>
+                        ${inv.lateFee > 0 ? `
+                        <tr>
+                            <td class="py-3.5 text-rose-700 font-medium">Overdue Account Late Penalty</td>
+                            <td class="py-3.5 text-center">—</td>
+                            <td class="py-3.5 text-right font-mono font-semibold text-rose-700">$${inv.lateFee.toFixed(2)}</td>
+                        </tr>` : ''}
+                    </tbody>
+                </table>
+
+                <div class="flex justify-end pt-4 border-t border-slate-200">
+                    <div class="w-60 space-y-1.5 text-xs">
+                        <div class="flex justify-between text-slate-500">
+                            <span>Subtotal:</span>
+                            <span class="font-mono">$${total}</span>
+                        </div>
+                        <div class="flex justify-between text-slate-500">
+                            <span>VAT (0% Included):</span>
+                            <span class="font-mono">$0.00</span>
+                        </div>
+                        <div class="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-200">
+                            <span>Total Due:</span>
+                            <span class="font-mono text-brand-600">$${total}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-[11px] text-slate-400 pt-4 border-t border-slate-100 text-center">
+                    Thank you for choosing TELNET ISP. Automated RADIUS re-activation occurs immediately upon payment confirmation.
+                </div>
+            `;
+
+            document.getElementById('invoice-modal').classList.remove('hidden');
+            document.getElementById('invoice-modal').classList.add('flex');
+        }
+
+        // --- 7. NETWORK & MIKROTIK BRAS TOOLS ---
+        function calculateSubnet() {
+            const ipStr = document.getElementById('calc-ip').value.trim();
+            const cidr = parseInt(document.getElementById('calc-cidr').value, 10);
+            const out = document.getElementById('subnet-results');
+
+            const parts = ipStr.split('.').map(Number);
+            if (parts.length !== 4 || parts.some(p => isNaN(p) || p < 0 || p > 255)) {
+                out.innerHTML = `<span class="text-rose-600">Invalid IPv4 address format.</span>`;
+                return;
+            }
+
+            const ipInt = ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
+            const maskInt = cidr === 0 ? 0 : (~0 << (32 - cidr)) >>> 0;
+            const netInt = (ipInt & maskInt) >>> 0;
+            const bcastInt = (netInt | (~maskInt >>> 0)) >>> 0;
+            const firstHost = cidr >= 31 ? netInt : (netInt + 1) >>> 0;
+            const lastHost = cidr >= 31 ? bcastInt : (bcastInt - 1) >>> 0;
+            const usableHosts = cidr >= 31 ? (cidr === 32 ? 1 : 2) : Math.pow(2, 32 - cidr) - 2;
+
+            const intToIp = (num) => [
+                (num >>> 24) & 255,
+                (num >>> 16) & 255,
+                (num >>> 8) & 255,
+                num & 255
+            ].join('.');
+
+            out.innerHTML = `
+                <div class="flex justify-between"><span class="text-slate-500">Network ID:</span><span class="font-semibold text-slate-900">${intToIp(netInt)}/${cidr}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Subnet Mask:</span><span class="text-slate-800">${intToIp(maskInt)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Usable Pool:</span><span class="text-brand-600 font-semibold">${intToIp(firstHost)} - ${intToIp(lastHost)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Broadcast:</span><span class="text-slate-800">${intToIp(bcastInt)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-500">Max PPPoE IPs:</span><span class="text-emerald-600 font-bold">${usableHosts.toLocaleString()} hosts</span></div>
+            `;
+        }
+
+        function calculateMikrotikBurst() {
+            const down = parseInt(document.getElementById('burst-down').value, 10) || 10;
+            const up = parseInt(document.getElementById('burst-up').value, 10) || 10;
+            const mult = parseFloat(document.getElementById('burst-mult').value) || 1.5;
+            const time = parseInt(document.getElementById('burst-time').value, 10) || 16;
+
+            const bDown = Math.round(down * mult);
+            const bUp = Math.round(up * mult);
+            const tDown = Math.round(down * 0.75);
+            const tUp = Math.round(up * 0.75);
+            const minDown = Math.max(1, Math.round(down * 0.4));
+            const minUp = Math.max(1, Math.round(up * 0.4));
+
+            const str = `${up}M/${down}M ${bUp}M/${bDown}M ${tUp}M/${tDown}M ${time}/${time} 8 ${minUp}M/${minDown}M`;
+            document.getElementById('mikrotik-rate-output').textContent = str;
+        }
+
+        function copyRateLimit() {
+            const text = document.getElementById('mikrotik-rate-output').textContent.trim();
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('MikroTik rate-limit string copied to clipboard');
+        }
+
+        function runNetworkDiagnostic() {
+            const tool = document.getElementById('diag-tool-type').value;
+            const target = document.getElementById('diag-target').value.trim() || '1.1.1.1';
+            const term = document.getElementById('terminal-output');
+
+            term.textContent = `[admin@CCR2116-BRAS-01] > /tool ${tool} ${target}\nExecuting via sfp-sfpplus1-WAN...`;
+
+            setTimeout(() => {
+                if (tool === 'ping') {
+                    const rtt1 = (1.2 + Math.random() * 1.4).toFixed(2);
+                    const rtt2 = (1.1 + Math.random() * 1.2).toFixed(2);
+                    const rtt3 = (1.3 + Math.random() * 1.5).toFixed(2);
+                    term.textContent = `[admin@CCR2116-BRAS-01] > /tool ping ${target} count=3\n` +
+                        `  SEQ HOST                                     SIZE TTL TIME       STATUS\n` +
+                        `    0 ${target.padEnd(40)} 56  64 ${rtt1}ms     echo reply\n` +
+                        `    1 ${target.padEnd(40)} 56  64 ${rtt2}ms     echo reply\n` +
+                        `    2 ${target.padEnd(40)} 56  64 ${rtt3}ms     echo reply\n` +
+                        `    sent=3 received=3 packet-loss=0% avg-rtt=${((+rtt1 + +rtt2 + +rtt3) / 3).toFixed(2)}ms`;
+                } else {
+                    term.textContent = `[admin@CCR2116-BRAS-01] > /tool traceroute ${target}\n` +
+                        ` # ADDRESS                          LOSS SENT    LAST     AVG    BEST   WORST\n` +
+                        ` 1 103.45.12.1                        0%    3   0.4ms   0.4ms   0.3ms   0.5ms\n` +
+                        ` 2 10.200.0.10                        0%    3   1.1ms   1.2ms   1.0ms   1.4ms\n` +
+                        ` 3 ${target.padEnd(32)}   0%    3   2.3ms   2.4ms   2.1ms   2.8ms`;
+                }
+            }, 450);
+        }
+
+        function renderActiveSessions() {
+            const activeSubs = state.subscribers.filter(s => s.status === 'Online');
+            const tbody = document.getElementById('bras-sessions-body');
+            tbody.innerHTML = activeSubs.map(sub => `
+                <tr class="hover:bg-slate-50/80 transition-colors">
+                    <td class="py-3 px-6 font-semibold text-brand-700 text-xs">${sub.pppoeUser}</td>
+                    <td class="py-3 px-4 text-xs text-slate-600">${sub.mac}</td>
+                    <td class="py-3 px-4 text-xs text-slate-900">${sub.ip}</td>
+                    <td class="py-3 px-4 text-xs text-slate-500">${sub.uptime}</td>
+                    <td class="py-3 px-4 text-xs">
+                        <span class="text-emerald-600">↓ ${sub.rxRate}</span> / <span class="text-indigo-600">↑ ${sub.txRate}</span>
+                    </td>
+                    <td class="py-3 px-6 text-right">
+                        <button onclick="kickPPPoESession('${sub.id}')" class="px-2.5 py-1 text-[11px] font-sans font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg transition-colors">Drop Tunnel</button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // --- 8. SUPPORT TICKETS & WORK ORDERS ---
+        function renderTickets() {
+            const grid = document.getElementById('tickets-grid');
+            grid.innerHTML = state.tickets.map(tkt => {
+                const sub = getSubscriberById(tkt.subId);
+                const prioBadge = tkt.priority === 'High'
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : tkt.priority === 'Medium'
+                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                        : 'bg-slate-100 text-slate-600 border-slate-200';
+
+                const statusBadge = tkt.status === 'Resolved'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : tkt.status === 'In Progress'
+                        ? 'bg-blue-50 text-blue-700'
+                        : 'bg-amber-50 text-amber-700';
+
+                return `
+                    <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-3">
+                                <span class="font-mono text-xs font-bold text-slate-500">${tkt.id}</span>
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${prioBadge}">${tkt.priority}</span>
+                                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${statusBadge}">${tkt.status}</span>
+                                </div>
+                            </div>
+                            <h3 class="font-bold text-slate-900 text-sm">${tkt.type}</h3>
+                            <p class="text-xs text-brand-600 font-medium mt-0.5">${sub.name} (${sub.pppoeUser})</p>
+                            <p class="text-xs text-slate-600 mt-3 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">${tkt.desc}</p>
+                        </div>
+
+                        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                            <span class="text-slate-400">${tkt.created}</span>
+                            ${tkt.status !== 'Resolved'
+                                ? `<button onclick="resolveTicket('${tkt.id}')" class="font-semibold text-emerald-600 hover:text-emerald-700">Mark Resolved ✓</button>`
+                                : `<span class="text-emerald-600 font-medium">Closed</span>`
+                            }
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openTicketModal() {
+            populatePlanDropdowns();
+            document.getElementById('ticket-modal').classList.remove('hidden');
+            document.getElementById('ticket-modal').classList.add('flex');
+        }
+
+        function saveTicket(e) {
+            e.preventDefault();
+            const newTkt = {
+                id: 'TKT-' + (410 + state.tickets.length),
+                subId: document.getElementById('ticket-sub-select').value,
+                type: document.getElementById('ticket-type').value,
+                priority: document.getElementById('ticket-priority').value,
+                status: 'Open',
+                created: 'Just now',
+                desc: document.getElementById('ticket-desc').value.trim()
+            };
+            state.tickets.unshift(newTkt);
+            saveState();
+            closeModal('ticket-modal');
+            document.getElementById('ticket-form').reset();
+            refreshAllViews();
+            showToast(`Dispatched work order ${newTkt.id}`);
+        }
+
+        function resolveTicket(tktId) {
+            const tkt = state.tickets.find(t => t.id === tktId);
+            if (tkt) {
+                tkt.status = 'Resolved';
+                saveState();
+                refreshAllViews();
+                showToast(`Ticket ${tktId} marked as resolved`);
+            }
+        }
+
+        // --- 8.5 AUTO-CUTOFF ENGINE & DEADLINE SCHEDULER ---
+        function setSimDate(newDateStr) {
+            if (!newDateStr) return;
+            state.simDate = newDateStr;
+            saveState();
+            updateSimDateUI();
+            if (state.cutoffConfig.enabled) {
+                runAutoCutoffSweep(false);
+            } else {
+                refreshAllViews();
+            }
+        }
+
+        function advanceSimDate(days) {
+            const parts = state.simDate.split('-').map(Number);
+            const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+            dt.setUTCDate(dt.getUTCDate() + days);
+            const nextStr = dt.toISOString().split('T')[0];
+            setSimDate(nextStr);
+            showToast(`System clock advanced to ${nextStr} (+${days}d)`, 'info');
+        }
+
+        function updateSimDateUI() {
+            const headerEl = document.getElementById('header-sim-date');
+            const dashEl = document.getElementById('dash-sim-date');
+            const pickerEl = document.getElementById('sim-date-picker');
+            if (headerEl) headerEl.textContent = state.simDate;
+            if (dashEl) dashEl.textContent = state.simDate;
+            if (pickerEl) pickerEl.value = state.simDate;
+        }
+
+        function toggleAutoCutoffEngine(isEnabled) {
+            state.cutoffConfig.enabled = isEnabled;
+            saveState();
+            renderAutoCutoffView();
+            if (isEnabled) {
+                showToast('Auto-Cutoff Deadline Engine ENABLED', 'success');
+                runAutoCutoffSweep(false);
+            } else {
+                showToast('Auto-Cutoff Deadline Engine PAUSED', 'warning');
+            }
+        }
+
+        function updateCutoffPolicy() {
+            const graceSelect = document.getElementById('cutoff-grace-days');
+            const modeRadio = document.querySelector('input[name="cutoff-mode"]:checked');
+            const autoRestoreCheck = document.getElementById('cutoff-auto-restore');
+
+            if (graceSelect) state.cutoffConfig.graceDays = parseInt(graceSelect.value, 10);
+            if (modeRadio) state.cutoffConfig.mode = modeRadio.value;
+            if (autoRestoreCheck) state.cutoffConfig.autoRestore = autoRestoreCheck.checked;
+
+            saveState();
+            renderAutoCutoffView();
+            showToast('Auto-Cutoff policy rules saved');
+        }
+
+        function runAutoCutoffSweep(manualTrigger = false) {
+            if (!state.cutoffConfig.enabled && !manualTrigger) return;
+
+            const currentMs = Date.parse(state.simDate + 'T00:00:00Z');
+            const graceMs = state.cutoffConfig.graceDays * 24 * 60 * 60 * 1000;
+            let newlyCutoffCount = 0;
+            let newlyOverdueCount = 0;
+
+            state.invoices.forEach(inv => {
+                if (inv.status === 'Paid') return;
+
+                const dueMs = Date.parse(inv.dueDate + 'T00:00:00Z');
+                if (isNaN(dueMs)) return;
+
+                // Mark Unpaid invoices past dueDate as Overdue
+                if (currentMs > dueMs && inv.status === 'Unpaid') {
+                    inv.status = 'Overdue';
+                    newlyOverdueCount++;
+                }
+
+                // Check if current date exceeds dueDate + graceDays
+                if (currentMs > (dueMs + graceMs)) {
+                    const sub = state.subscribers.find(s => s.id === inv.subId);
+                    if (sub && sub.status !== 'Suspended') {
+                        sub.status = 'Suspended';
+                        sub.uptime = '0s';
+                        sub.rxRate = '0 Mbps';
+                        sub.txRate = '0 Mbps';
+                        newlyCutoffCount++;
+
+                        const daysPast = Math.floor((currentMs - dueMs) / (24 * 60 * 60 * 1000));
+                        const isWalledGarden = state.cutoffConfig.mode === 'walled_garden';
+                        const actionLabel = isWalledGarden ? 'Walled Garden (Expired_Pool)' : 'Hard Disconnect (Disabled)';
+                        const rosCmd = isWalledGarden
+                            ? `/ppp secret set [find name="${sub.pppoeUser}"] profile=Expired_Profile; /ppp active remove [find name="${sub.pppoeUser}"]`
+                            : `/ppp secret set [find name="${sub.pppoeUser}"] disabled=yes; /ppp active remove [find name="${sub.pppoeUser}"]`;
+
+                        state.cutoffLogs.unshift({
+                            timestamp: `${state.simDate} 00:05:00`,
+                            subName: sub.name,
+                            pppoeUser: sub.pppoeUser,
+                            invoiceId: inv.id,
+                            reason: `Due ${inv.dueDate} (${daysPast}d overdue > ${state.cutoffConfig.graceDays}d grace)`,
+                            action: actionLabel,
+                            command: rosCmd
+                        });
+                    }
+                }
+            });
+
+            saveState();
+            refreshAllViews();
+
+            if (newlyCutoffCount > 0) {
+                showToast(`Auto-Cutoff executed: ${newlyCutoffCount} overdue subscriber(s) isolated on BRAS!`, 'warning');
+            } else if (manualTrigger) {
+                showToast(`Cutoff sweep complete (${state.simDate}): All active accounts within deadline.`, 'info');
+            }
+        }
+
+        function renderAutoCutoffView() {
+            const cfg = state.cutoffConfig;
+            const navBadge = document.getElementById('nav-cutoff-badge');
+            const heroBadge = document.getElementById('cutoff-hero-badge');
+            const dashToggle = document.getElementById('dash-cutoff-toggle');
+            const masterToggle = document.getElementById('cutoff-master-toggle');
+            const dashSub = document.getElementById('dash-cutoff-subtitle');
+
+            if (navBadge) {
+                navBadge.textContent = cfg.enabled ? 'ON' : 'OFF';
+                navBadge.className = cfg.enabled
+                    ? 'text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full'
+                    : 'text-[10px] font-mono font-bold bg-slate-700 text-slate-400 border border-slate-600 px-2 py-0.5 rounded-full';
+            }
+
+            if (heroBadge) {
+                heroBadge.innerHTML = cfg.enabled
+                    ? `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> ENGINE ACTIVE`
+                    : `<span class="w-2 h-2 rounded-full bg-slate-400"></span> ENGINE PAUSED`;
+                heroBadge.className = cfg.enabled
+                    ? 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                    : 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-slate-800 text-slate-400 border border-slate-700';
+            }
+
+            if (dashToggle) dashToggle.checked = cfg.enabled;
+            if (masterToggle) masterToggle.checked = cfg.enabled;
+
+            const modeText = cfg.mode === 'walled_garden' ? 'Walled Garden' : 'Hard Disconnect';
+            if (dashSub) dashSub.textContent = `Grace: ${cfg.graceDays}d • ${modeText}`;
+
+            const graceSelect = document.getElementById('cutoff-grace-days');
+            if (graceSelect) graceSelect.value = String(cfg.graceDays);
+
+            const modeRadios = document.querySelectorAll('input[name="cutoff-mode"]');
+            modeRadios.forEach(r => { r.checked = (r.value === cfg.mode); });
+
+            const autoRestoreCheck = document.getElementById('cutoff-auto-restore');
+            if (autoRestoreCheck) autoRestoreCheck.checked = cfg.autoRestore;
+
+            // Render Audit Logs
+            const logBody = document.getElementById('cutoff-logs-body');
+            if (!logBody) return;
+
+            if (state.cutoffLogs.length === 0) {
+                logBody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">No auto-cutoff or restoration events logged yet. Advance the System Date to test deadline cutoffs.</td></tr>`;
+                return;
+            }
+
+            logBody.innerHTML = state.cutoffLogs.map(log => {
+                const isRestore = log.action.startsWith('Restored');
+                const badgeClass = isRestore
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-rose-50 text-rose-700 border-rose-200';
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="py-3 px-6 font-mono text-[11px] text-slate-500 whitespace-nowrap">${log.timestamp}</td>
+                        <td class="py-3 px-4">
+                            <div class="font-semibold text-slate-900">${log.subName}</div>
+                            <div class="font-mono text-[11px] text-brand-600">${log.pppoeUser}</div>
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="font-mono font-semibold text-slate-800">${log.invoiceId}</div>
+                            <div class="text-[11px] text-slate-500">${log.reason}</div>
+                        </td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${badgeClass}">${log.action}</span>
+                        </td>
+                        <td class="py-3 px-6 font-mono text-[11px] text-slate-700 bg-slate-50/60">${log.command}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function clearCutoffLogs() {
+            state.cutoffLogs = [];
+            saveState();
+            renderAutoCutoffView();
+            showToast('Auto-Cutoff audit log cleared', 'info');
+        }
+
+        function copyRouterOSScript() {
+            const scriptEl = document.getElementById('mikrotik-cutoff-script');
+            if (!scriptEl) return;
+            const tempInput = document.createElement('textarea');
+            tempInput.value = scriptEl.textContent.trim();
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('MikroTik RouterOS Walled Garden .rsc script copied to clipboard');
+        }
+
+        function closeModal(modalId) {
+            const el = document.getElementById(modalId);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        // --- 9. MASTER REFRESH & BOOTSTRAP ---
+        function refreshAllViews() {
+            populatePlanDropdowns();
+            updateSimDateUI();
+            updateDashboardKPIs();
+            renderCustomers();
+            renderPlans();
+            renderInvoices();
+            renderAutoCutoffView();
+            renderActiveSessions();
+            renderTickets();
+            lucide.createIcons();
+        }
+
+        window.onload = function () {
+            initState();
+            initCharts();
+            calculateSubnet();
+            calculateMikrotikBurst();
+            refreshAllViews();
+        };
+    </script>
+</body>
+</html>
