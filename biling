@@ -1,0 +1,266 @@
+
+
+
+TELNET.ISP RADIUS & BRAS Core
+CCR2116-BRAS-01
+103.45.12.1 • ROS v7.16
+SYNCED
+Operations
+Dashboard Overview
+PPPoE Subscribers
+0 Bandwidth Plans
+Finance & Support
+Billing & Invoicing
+0
+Auto-Cutoff Engine
+ON
+Tickets & Work Orders
+0
+Engineering
+MikroTik BRAS & Tools
+NOC
+NOC Lead Engineer
+noc@telnet-isp.net
+Dashboard Overview
+Real-time subscriber telemetry, RADIUS billing & core throughput
+System Date: 2026-12-08 +1d
+
+New Subscriber Add
+Active Subscribers
+
+0 +4.2% mo
+0 suspended • 0 total accounts
+Monthly Revenue
+
+$0.00 94% collected
+Projected MRR from active plans
+Overdue Invoices
+
+$0.00 0 invoices
+Auto-isolate grace period: 5 days
+Active PPPoE Sessions
+
+0 1.84 Gbps
+CCR2116-BRAS-01 • CPU Load 18%
+Revenue & Collection Analytics
+6-month recurring billing performance (USD)
+Collected Invoiced
+
+BRAS Core Traffic
+sfp-sfpplus1-WAN (Mbps)
+LIVE
+
+Download (Rx) 1,420 Mbps
+Upload (Tx) 415 Mbps
+
+Auto-Cutoff Deadline Engine
+Grace: 3 days • Walled Garden
+
+Simulated Clock:
+2026-12-08 +1d +5d
+Run Cutoff Sweep Rules →
+Quick ISP Operations
+
+Provision PPPoE
+Add & sync RADIUS
+
+Run Billing Cycle
+Generate invoices
+
+BRAS Diagnostics
+Ping & Subnet tools
+
+Dispatch Tech
+New fiber work order
+Recent Billing Activity
+Latest invoice settlements and pending dues
+View All →
+Invoice
+Subscriber
+Amount
+Status
+Action
+
+
+                                All Statuses
+                                Online (PPPoE Active)
+                                Offline (Disconnected)
+                                Suspended (Isolated Pool)
+                            
+                                All Bandwidth Plans
+                                
+                            
+Add PPPoE Subscriber
+Subscriber & Address
+PPPoE Credentials
+Assigned IP / NAS
+Service Plan
+Session Status
+RADIUS Controls
+
+PPPoE Bandwidth Profiles & Tariffs
+Synced directly with MikroTik RouterOS `/ppp/profile` rate-limit queues
+Create Bandwidth Plan
+
+All Invoices Paid Unpaid Overdue
+Check Deadlines & Auto-Cutoff Apply $5 Late Fee to Overdue Generate Monthly Cycle
+Invoice #
+Subscriber
+Billing Period & Due
+Amount
+Status
+Actions
+
+ENGINE ACTIVE Cron Schedule: Daily 00:05 ICT (Asia/Phnom_Penh)
+Automated Deadline Cutoff & Walled Garden Enforcement
+Automatically detects expired invoice deadlines, transitions overdue PPPoE subscribers to isolated IP pools or disables secrets on CCR2116-BRAS-01, and restores speed instantly upon payment.
+Simulated System Clock Deadline Tester
++1d +3d
+Run Cutoff Sweep Now
+Cutoff Policy & Rules
+Configure deadline tolerance and BRAS action
+
+Grace Period After Invoice Due Date
+                                        0 Days (Strict — Cutoff on Due Date)
+                                        1 Day Grace Period
+                                        3 Days Grace Period (Recommended)
+                                        5 Days Grace Period
+                                        7 Days Grace Period
+                                    
+Subscriber is cut off when Current Date > Due Date + Grace Days.
+MikroTik BRAS Cutoff Enforcement Mode
+Walled Garden Redirect (Expired_Pool)
+Keeps PPPoE connected on 10.255.255.0/24 and redirects HTTP/DNS to payment reminder portal.
+Hard Disconnect (Disable PPP Secret)
+Sets disabled=yes on /ppp secret and drops active tunnel completely.
+Auto-Restore Upon Payment
+Re-enable PPP secret & drop isolated session when paid
+MikroTik RouterOS v7 Auto-Cutoff & Walled Garden Script
+Copy .rsc Script
+Paste this configuration into your MikroTik CCR2116-BRAS terminal to create the Expired_Pool profile, HTTP/DNS payment reminder NAT rules, and RADIUS incoming CoA listener:
+# 1. Enable RADIUS Incoming CoA / Disconnect-Request (UDP 3799)
+/radius incoming set accept=yes port=3799
+
+# 2. Create Isolated IP Pool & PPP Profile for Overdue Subscribers
+/ip pool add name=Expired_Pool ranges=10.255.255.2-10.255.255.254
+/ppp profile add name=Expired_Profile local-address=10.255.255.1 remote-address=Expired_Pool dns-server=10.255.255.1 rate-limit=64k/64k
+
+# 3. Firewall NAT: Redirect HTTP (80) & DNS (53) from Expired_Pool to Billing Portal
+/ip firewall address-list add list=EXPIRED_SUBSCRIBERS address=10.255.255.0/24
+/ip firewall nat add chain=dstnat src-address-list=EXPIRED_SUBSCRIBERS protocol=tcp dst-port=80 action=dst-nat to-addresses=103.45.12.10 to-ports=8080 comment="TELNET Payment Reminder Portal"
+/ip firewall nat add chain=dstnat src-address-list=EXPIRED_SUBSCRIBERS protocol=udp dst-port=53 action=redirect to-ports=53 comment="Force DNS for Walled Garden"
+
+# 4. Firewall Filter: Block All Other Internet Traffic for Expired_Pool
+/ip firewall filter add chain=forward src-address-list=EXPIRED_SUBSCRIBERS dst-address=103.45.12.10 protocol=tcp dst-port=8080 action=accept comment="Allow Billing Portal"
+/ip firewall filter add chain=forward src-address-list=EXPIRED_SUBSCRIBERS action=drop comment="Drop Internet for Overdue PPPoE"
+Auto-Cutoff Execution & RouterOS Command Log
+Audit trail of automated deadline suspensions, walled-garden shifts, and payment restorations
+Clear Log
+Execution Date
+Subscriber / PPPoE
+Trigger / Invoice
+Action Taken
+MikroTik RouterOS / CoA Command Executed
+
+
+CCR2116-BRAS-01 (Core)
+ONLINE
+IP: 103.45.12.1 • Uptime: 48d 14h 22m
+ROS v7.16.1
+CPU Load 18% (16-Core)
+IP Pool Used 184 / 254
+RADIUS CoA Port 3799 OK
+
+OLT-MA5800-X7-SOUTH
+ONLINE
+IP: 10.200.0.10 • GPON 16-Port
+Temp: 41°C
+Active ONUs 142 / 148
+Avg Optical Rx -19.4 dBm
+VLAN Trunk VLAN 101-116
+
+IPv4 Pool & Subnet Calculator
+Calculate CGNAT or Public IP blocks
+100.64.10.0
+                                        /22
+                                        /23
+                                        /24
+                                        /25
+                                        /26
+                                        /27
+                                        /28
+                                        /29
+                                        /30
+                                     Calc
+
+
+MikroTik Burst Rate Generator
+Generate RouterOS `/ppp profile` rate string
+Max Down (Mbps)
+Max Up (Mbps)
+Burst Multiplier
+                                            1.25x (+25%)
+                                            1.50x (+50%)
+                                            2.00x (Double)
+                                        
+Burst Time (sec)
+RouterOS Rate-Limit String: Copy String
+25M/50M 38M/75M 19M/38M 16/16 8 10M/20M
+admin@CCR2116-BRAS
+SSH Console
+                                    ping
+                                    traceroute
+                                 100.64.10.14 Run
+[admin@CCR2116-BRAS-01] > Ready. Select target IP and click Run.
+Active PPPoE Sessions (`/ppp/active`)
+Live tunnels terminated on CCR2116-BRAS-01
+Poll NAS
+PPPoE User
+Caller-ID (MAC)
+Framed IP
+Uptime
+Live Rx / Tx
+Session Action
+
+NOC Tickets & Fiber Field Work Orders
+Track LOS alarms, new FTTH drop installations, and router replacements
+Create Ticket / Work Order
+
+Provision PPPoE Subscriber
+Full Name / Company *
+Phone Number *
+Installation Address / GPON ODP *
+PPPoE Username *
+PPPoE Secret / Password * TNet@2026
+Bandwidth Plan *
+                            
+                        
+Static / Framed IPv4 *
+Cancel Provision & Sync RADIUS
+Configure Bandwidth Plan
+Plan Marketing Name *
+Download (Mbps) *
+Upload (Mbps) *
+Monthly Price (USD) *
+MikroTik PPP Profile *
+Cancel Save Tariff
+Tax Invoice Preview
+Print / Save PDF
+
+New NOC Ticket / Field Order
+Subscriber *
+                        
+                    
+Category *
+                            Fiber LOS / Cut
+                            New FTTH Install
+                            Slow Speed / Latency
+                            ONU Replacement
+                        
+Priority *
+                            High (SLA 2h)
+                            Medium (SLA 6h)
+                            Low (Scheduled)
+                        
+Issue Description / Optical Reading *
+Cancel Dispatch Ticket
